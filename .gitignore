@@ -17,3 +17,7 @@ android/**/build/
 *.idsig
 *.class
 *.dex
+
+refs/
+build/trace-capture
+build/clipboard-history

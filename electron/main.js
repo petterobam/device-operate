@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Notification, Tray, nativeImage, shell } from "electron";
+import { app, BrowserWindow, Menu, Notification, Tray, clipboard, ipcMain, nativeImage, shell } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer, exposeServerServices } from "../server/index.js";
@@ -6,6 +6,15 @@ import { startServer, exposeServerServices } from "../server/index.js";
 const currentFile = fileURLToPath(import.meta.url);
 const currentDir = path.dirname(currentFile);
 const trayIconPath = path.join(currentDir, "..", "build", "trayTemplate.png");
+const preloadPath = path.join(currentDir, "preload.cjs");
+const CLIPBOARD_READ_CHANNEL = "device-operate:clipboard-read-text";
+const CLIPBOARD_WRITE_CHANNEL = "device-operate:clipboard-write-text";
+
+ipcMain.handle(CLIPBOARD_READ_CHANNEL, () => clipboard.readText());
+ipcMain.handle(CLIPBOARD_WRITE_CHANNEL, (_event, text) => {
+  clipboard.writeText(String(text ?? ""));
+  return true;
+});
 
 const TRAY_POLL_MS = 10_000;
 const NOTIFICATION_POLL_MS = 5_000;
@@ -65,7 +74,8 @@ async function showWindow() {
     backgroundColor: "#f3f4f6",
     webPreferences: {
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      preload: preloadPath
     }
   });
 

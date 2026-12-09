@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = await fs.readFile(path.join(root, "electron", "main.js"), "utf8");
+const preloadSource = await fs.readFile(path.join(root, "electron", "preload.cjs"), "utf8");
 
 test("the app takes a single-instance lock and focuses the existing window", () => {
   assert.match(source, /app\.requestSingleInstanceLock\(\)/);
@@ -44,4 +45,14 @@ test("quitting tears down the tray, the server and the notification timer", () =
   assert.match(quitBlock, /trayController\?\.stop\(\)/);
   assert.match(quitBlock, /apiServer\.close\(\)/);
   assert.match(quitBlock, /clearInterval\(notificationTimer\)/);
+});
+
+test("terminal clipboard uses a context-isolated native bridge", () => {
+  assert.match(source, /preload: preloadPath/);
+  assert.match(source, /device-operate:clipboard-read-text/);
+  assert.match(source, /device-operate:clipboard-write-text/);
+  assert.match(source, /clipboard\.readText\(\)/);
+  assert.match(source, /clipboard\.writeText/);
+  assert.match(preloadSource, /contextBridge\.exposeInMainWorld/);
+  assert.match(preloadSource, /ipcRenderer\.invoke/);
 });

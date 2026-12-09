@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>我的macOS · 一个窗口管理你的 Mac</title>
-<meta name="description" content="我的macOS 是一款 macOS 系统管理工具：实时资源监控、应用治理、存储清理、网络足迹与系统定时任务，已通过 Apple 公证。" />
+<meta name="description" content="我的macOS 是一款本地优先的 macOS 管理工具：系统监控、应用与存储治理、SSH、命令工作台、活动轨迹、抓包、数据库和定时任务，已通过 Apple 公证。" />
 <link rel="icon" href="./assets/icon.png" />
 <style>
   :root{
@@ -118,13 +118,13 @@
       <div>
         <span class="eyebrow"><span class="dot"></span>macOS 系统管理工具 · 已公证</span>
         <h1>一个窗口<br />管理你的 <em>Mac</em></h1>
-        <p class="lede">实时资源监控、应用治理、存储清理、网络足迹与系统定时任务。数据留在本机，操作直达系统底层，却比系统设置更好用。</p>
+        <p class="lede">系统监控、应用治理、SSH、命令工作台、活动轨迹、抓包、数据库与定时任务。数据留在本机，操作直达系统底层，却比系统设置更好用。</p>
         <div class="actions">
           <a class="btn primary" href="https://github.com/petterobam/device-operate/releases/latest">下载 macOS 版</a>
           <a class="btn ghost" href="https://github.com/petterobam/device-operate">查看源码</a>
         </div>
         <div class="meta">
-          <span>v0.1.0</span><span>Apple Silicon</span><span>macOS 13+</span><span>Developer ID 公证</span>
+          <span>v0.2.0</span><span>Apple Silicon</span><span>macOS 13+</span><span>Developer ID 公证</span>
         </div>
       </div>
       <div class="hero-shot">
@@ -145,7 +145,12 @@
         <article class="feature"><div class="icon">◫</div><h3>存储清理</h3><p>按应用、文档、下载、开发缓存分类占用，找出大文件与可清理目录，确认后安全移入废纸篓。</p></article>
         <article class="feature"><div class="icon">◎</div><h3>网络足迹</h3><p>按 App Bundle 聚合外联、入站与监听连接，公网目标落在世界地图，支持 Clash / Mihomo 代理透视。</p></article>
         <article class="feature"><div class="icon">◷</div><h3>系统定时任务</h3><p>统一查看 LaunchAgent、LaunchDaemon 与 Crontab，支持备注、启用/禁用、立即执行与输出日志。</p></article>
-        <article class="feature"><div class="icon">⌘</div><h3>工具与 Agent</h3><p>真实 ~/.ssh 管理、文件关联、系统设置直达，以及面向系统任务理解的 Agent 工作流。</p></article>
+        <article class="feature"><div class="icon">⌘</div><h3>SSH 客户端</h3><p>多标签终端、主机分组、SFTP 文件、端口转发、远端状态、会话片段与主机指纹校验。</p></article>
+        <article class="feature"><div class="icon">⌁</div><h3>我的命令</h3><p>记录所有终端的近期与高频命令，按业务分组和目录复用，并可直接创建分栏或 Tab 终端组。</p></article>
+        <article class="feature"><div class="icon">◌</div><h3>我的轨迹</h3><p>自动记录前台应用、窗口、文件与网页，在本机查看轨迹、时间线、项目、专注、报告与标签规则。</p></article>
+        <article class="feature"><div class="icon">⌁</div><h3>抓包工具</h3><p>内置 libpcap 采集与协议解析，支持实时过滤、数据包详情、会话统计、跟随流与 pcap 导出。</p></article>
+        <article class="feature"><div class="icon">▤</div><h3>我的数据库</h3><p>统一管理 SQLite、PostgreSQL、MySQL 与 Redis 连接、查询、对象、历史、导入导出和受保护写入。</p></article>
+        <article class="feature"><div class="icon">⌘</div><h3>剪贴板与配置</h3><p>本地记录文字、截图、文件和富文本；集中管理 Clash / Mihomo 配置、直连白名单与路由预览。</p></article>
       </div>
     </div>
   </section>
@@ -161,6 +166,7 @@
         <figure><img src="./assets/app-apps.png" alt="我的应用界面" /><figcaption><b>我的应用</b>340 个应用、30 个运行中，按资源与使用习惯治理。</figcaption></figure>
         <figure><img src="./assets/app-storage.png" alt="存储空间界面" /><figcaption><b>存储空间</b>分类占用与可立即处理的缓存一目了然。</figcaption></figure>
         <figure><img src="./assets/app-tasks.png" alt="系统定时任务界面" /><figcaption><b>系统定时任务</b>LaunchAgent、LaunchDaemon 与 Crontab 统一管理。</figcaption></figure>
+        <figure><img src="./assets/ssh-client.png" alt="SSH 客户端界面" /><figcaption><b>SSH 客户端</b>标签终端、主机分组、SFTP、端口转发与远端状态集中在一个工作台。</figcaption></figure>
       </div>
     </div>
   </section>
@@ -173,11 +179,11 @@
           <h2>下载，拖入，完成</h2>
           <p>DMG 已完成 Apple 公证与 staple，首次打开不会被 Gatekeeper 拦截。</p>
           <div class="actions" style="margin-top:26px">
-            <a class="btn primary" style="background:#fff;color:#101417" href="https://github.com/petterobam/device-operate/releases/latest">下载 My-macOS-0.1.0-arm64.dmg</a>
+            <a class="btn primary" style="background:#fff;color:#101417" href="https://github.com/petterobam/device-operate/releases/latest">下载 My-macOS-0.2.0-arm64.dmg</a>
           </div>
         </div>
         <div class="steps">
-          <div class="step"><div class="n">1</div><div><b>下载 DMG</b><span>约 163 MB，Apple Silicon 原生。</span></div></div>
+          <div class="step"><div class="n">1</div><div><b>下载 DMG</b><span>约 165 MB，Apple Silicon 原生。</span></div></div>
           <div class="step"><div class="n">2</div><div><b>拖入 Applications</b><span>把「我的macOS」拖到应用程序文件夹。</span></div></div>
           <div class="step"><div class="n">3</div><div><b>首次打开</b><span>已公证签名，直接打开即可。</span></div></div>
           <div class="step"><div class="n">4</div><div><b>按需授权</b><span>完全磁盘访问 / 自动化权限用于解锁应用授权、登录项等完整能力。</span></div></div>
@@ -190,11 +196,11 @@
     <div class="wrap">
       <div class="section-head">
         <div><div class="kicker">Privacy</div><h2>本地优先</h2></div>
-        <p>系统数据只在本机处理；网络足迹不读取流量内容。</p>
+        <p>系统数据只在本机处理；网络足迹不读取流量内容，抓包工具仅在你主动开始时采集。</p>
       </div>
       <div class="privacy">
         <div><h4>数据不出本机</h4><p>监控、应用、存储与任务数据都在本地采集与展示，不上传服务器。</p></div>
-        <div><h4>不抓包</h4><p>网络足迹只读取套接字与进程归属，不采集网页内容、请求正文或账号密码。</p></div>
+        <div><h4>抓包由你启动</h4><p>网络足迹只读取套接字与进程归属；抓包工具仅在用户主动开始时读取数据包，且不会上传。</p></div>
         <div><h4>定位可关闭</h4><p>IP 归属地查询会向 ipwho.is 发送公网 IP，可在界面中随时关闭。</p></div>
       </div>
     </div>

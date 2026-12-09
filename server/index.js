@@ -13,11 +13,20 @@ import { createStorageService } from "./storage.js";
 import { createSystemSettingsService } from "./system-settings.js";
 import { createSystemMonitorService } from "./system-monitor.js";
 import { createSshService } from "./ssh.js";
+import { createClashConfigService } from "./clash-config.js";
+import { createSshClientService } from "./ssh-client.js";
 import { createSystemInfoService } from "./system-info.js";
 import { createNetworkToolService } from "./network-tools.js";
 import { createNetworkMonitorService } from "./network-monitor.js";
+import { createPacketCaptureService } from "./packet-capture.js";
 import { createBackupService } from "./backup-service.js";
 import { createUninstallCleanupService } from "./uninstall-cleanup.js";
+import { createTraceService } from "./trace-service.js";
+import { createDatabaseService } from "./database-service.js";
+import { createMyCommandService } from "./my-commands.js";
+import { createClipboardService } from "./clipboard-service.js";
+import { createLocalTerminalService } from "./local-terminal.js";
+import { createTerminalGroupService } from "./terminal-groups.js";
 import { createNotificationService } from "./notification-service.js";
 import { createMonitorHistoryService } from "./monitor-history.js";
 import { DEFAULT_ALERT_RULES, describeAlert } from "./alert-rules.js";
@@ -46,7 +55,7 @@ const projectRoot = path.resolve(path.dirname(currentFile), "..");
 const unpackedPath = (filePath) => (filePath.includes("app.asar") ? filePath.replace("app.asar", "app.asar.unpacked") : filePath);
 const userLaunchAgentsDir = path.join(os.homedir(), "Library", "LaunchAgents");
 const userLaunchDomain = `gui/${process.getuid?.() ?? os.userInfo().uid}`;
-const configDir = path.join(os.homedir(), ".config", "device-operate");
+const configDir = process.env.DEVICE_OPERATE_CONFIG_DIR || path.join(os.homedir(), ".config", "device-operate");
 const metadataPath = path.join(configDir, "task-metadata.json");
 const agentPythonPath = path.join(configDir, "agent-venv", "bin", "python");
 const agentDir = unpackedPath(path.join(projectRoot, "server", "agent"));
@@ -72,11 +81,36 @@ const systemMonitorService = createSystemMonitorService();
 const systemInfoService = createSystemInfoService();
 const networkToolService = createNetworkToolService();
 const networkMonitorService = createNetworkMonitorService();
+const packetCaptureService = createPacketCaptureService({
+  projectRoot,
+  resourcesPath: process.resourcesPath
+});
 const backupService = createBackupService({ configDir });
 const uninstallCleanupService = createUninstallCleanupService({ applicationService, storageService });
 const sshService = createSshService();
+const clashConfigService = createClashConfigService();
+const sshClientService = createSshClientService({ configDir, sshService });
+const traceService = createTraceService({
+  configDir,
+  projectRoot,
+  resourcesPath: process.resourcesPath
+});
+const databaseService = createDatabaseService({ configDir, projectRoot });
+const myCommandService = createMyCommandService({ configDir });
+const terminalGroupService = createTerminalGroupService({ configDir });
+const localTerminalService = createLocalTerminalService({
+  commandService: myCommandService,
+  projectRoot: unpackedPath(projectRoot),
+  pythonPath: agentPythonPath,
+  historyStore: terminalGroupService
+});
+const clipboardService = createClipboardService({
+  configDir,
+  projectRoot,
+  resourcesPath: process.resourcesPath
+});
 
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "32mb" }));
 
 function encodeId(value) {
   return Buffer.from(value).toString("base64url");
@@ -92,6 +126,14 @@ function ok(res, data) {
 
 function bad(res, status, message) {
   res.status(status).json({ ok: false, error: message });
+}
+
+function databaseBad(res, error) {
+  res.status(error.status || 500).json({
+    ok: false,
+    error: error.message || "数据库操作失败",
+    code: error.code || "database_error"
+  });
 }
 
 async function pathExists(filePath) {
@@ -1401,6 +1443,632 @@ app.delete("/api/tools/ssh/config", async (req, res) => {
   }
 });
 
+
+app.get("/api/tools/clash", async (req, res) => {
+  try {
+    ok(res, await clashConfigService.getState(req.query.configId));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/tools/clash/preview", async (req, res) => {
+  try {
+    ok(res, await clashConfigService.preview(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/tools/clash/save", async (req, res) => {
+  try {
+    ok(res, await clashConfigService.save(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+
+// Local clipboard history. Text is indexed in state.json; screenshots, rich
+// text, PDFs and other pasteboard representations are saved beside it and
+// referenced by path. The UI can delete media without losing the text index.
+app.get("/api/clipboard/state", async (req, res) => {
+  try {
+    ok(res, await clipboardService.getState({
+      query: req.query.query || "",
+      filter: req.query.filter || "all",
+      limit: req.query.limit || 800,
+      offset: req.query.offset || 0
+    }));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.patch("/api/clipboard/settings", async (req, res) => {
+  try {
+    if (typeof req.body?.paused !== "boolean") return bad(res, 400, "paused must be a boolean");
+    ok(res, await clipboardService.setPaused(req.body.paused));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/clipboard/capture", async (_req, res) => {
+  try {
+    ok(res, await clipboardService.captureOnce());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/clipboard/items/delete", async (req, res) => {
+  try {
+    ok(res, await clipboardService.deleteItems(req.body?.ids));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/clipboard/items/:id", async (req, res) => {
+  try {
+    ok(res, await clipboardService.deleteItems([req.params.id]));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/clipboard/items/:id/copy", async (req, res) => {
+  try {
+    ok(res, await clipboardService.copyItem(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/clipboard/items/:id/reveal", async (req, res) => {
+  try {
+    ok(res, await clipboardService.revealItem(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/clipboard/items/:id/open", async (req, res) => {
+  try {
+    ok(res, await clipboardService.openOriginalFile(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/clipboard/items/:id/media/:fileName", async (req, res) => {
+  try {
+    const { filePath } = await clipboardService.getMedia(req.params.id, req.params.fileName);
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.sendFile(filePath);
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/clipboard/media", async (_req, res) => {
+  try {
+    ok(res, await clipboardService.clearMedia());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/clipboard/history", async (_req, res) => {
+  try {
+    ok(res, await clipboardService.clearAll());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+
+// “我的命令” workspace: local command memory, groups, directory bookmarks and
+// built-in multi-pane terminal sessions. Everything stays on this Mac.
+app.get("/api/my-commands/state", async (req, res) => {
+  try {
+    ok(res, await myCommandService.getState({
+      query: req.query.query || "",
+      periodDays: req.query.periodDays || 30,
+      limit: req.query.limit || 80
+    }));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/initialize", async (req, res) => {
+  try {
+    ok(res, await myCommandService.initialize({
+      importHistory: req.body?.importHistory !== false,
+      installGlobal: req.body?.installGlobal !== false
+    }));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/integration/install", async (_req, res) => {
+  try {
+    ok(res, await myCommandService.installGlobalIntegration());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/integration/uninstall", async (_req, res) => {
+  try {
+    ok(res, await myCommandService.uninstallGlobalIntegration());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/import-history", async (_req, res) => {
+  try {
+    ok(res, await myCommandService.importHistory());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/record", async (req, res) => {
+  try {
+    ok(res, await myCommandService.recordCommand(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/clear-statistics", async (_req, res) => {
+  try {
+    ok(res, await myCommandService.clearStatistics());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/groups", async (req, res) => {
+  try {
+    ok(res, await myCommandService.createGroup(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.patch("/api/my-commands/groups/:id", async (req, res) => {
+  try {
+    ok(res, await myCommandService.updateGroup(req.params.id, req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/my-commands/groups/:id", async (req, res) => {
+  try {
+    ok(res, await myCommandService.deleteGroup(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/groups/:id/commands", async (req, res) => {
+  try {
+    ok(res, await myCommandService.addSavedCommand(req.params.id, req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.patch("/api/my-commands/commands/:commandId", async (req, res) => {
+  try {
+    ok(res, await myCommandService.updateSavedCommandById(req.params.commandId, req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.patch("/api/my-commands/groups/:id/commands/:commandId", async (req, res) => {
+  try {
+    ok(res, await myCommandService.updateSavedCommand(req.params.id, req.params.commandId, req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/my-commands/groups/:id/commands/:commandId", async (req, res) => {
+  try {
+    ok(res, await myCommandService.deleteSavedCommand(req.params.id, req.params.commandId));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/my-commands/directories", async (req, res) => {
+  try {
+    ok(res, await myCommandService.saveDirectory(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/my-commands/directories/:id", async (req, res) => {
+  try {
+    ok(res, await myCommandService.deleteDirectory(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/terminal-groups", async (_req, res) => {
+  try {
+    ok(res, await terminalGroupService.list());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/terminal-groups", async (req, res) => {
+  try {
+    ok(res, await terminalGroupService.create(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.patch("/api/terminal-groups/:id", async (req, res) => {
+  try {
+    ok(res, await terminalGroupService.update(req.params.id, req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/terminal-groups/:id", async (req, res) => {
+  try {
+    ok(res, await terminalGroupService.remove(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/terminal-groups/:id/history", async (req, res) => {
+  try {
+    ok(res, await terminalGroupService.readHistory(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/terminal-groups/:id/opened", async (req, res) => {
+  try {
+    ok(res, await terminalGroupService.markOpened(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/local-terminal/state", (_req, res) => {
+  ok(res, localTerminalService.getState());
+});
+
+app.post("/api/local-terminal/sessions", async (req, res) => {
+  try {
+    ok(res, await localTerminalService.startSession(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/local-terminal/sessions/:id/events", (req, res) => {
+  let detach = () => {};
+  const stream = createSseStream(res, { onClose: () => detach(), heartbeatMs: 10_000 });
+  try {
+    detach = localTerminalService.attachSession(req.params.id, stream);
+    stream.comment("local-terminal attached");
+  } catch (error) {
+    stream.send("error", { message: error.message, status: error.status || 500 });
+    stream.close();
+  }
+});
+
+app.post("/api/local-terminal/sessions/:id/input", async (req, res) => {
+  try {
+    ok(res, localTerminalService.sendInput(req.params.id, req.body?.data));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/local-terminal/sessions/:id/resize", async (req, res) => {
+  try {
+    ok(res, localTerminalService.resizeSession(req.params.id, req.body?.cols, req.body?.rows));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/local-terminal/sessions/:id/run", async (req, res) => {
+  try {
+    ok(res, await localTerminalService.runCommand(req.params.id, req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/local-terminal/sessions/:id/restart", async (req, res) => {
+  try {
+    ok(res, await localTerminalService.restartSession(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/local-terminal/sessions/:id", async (req, res) => {
+  try {
+    ok(res, localTerminalService.closeSession(req.params.id, req.body?.reason));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+// SSH client workspace: saved hosts, live terminal channels, SFTP, forwarding
+// and snippets. The implementation is internal to this app and does not launch
+// an external SSH terminal application.
+app.get("/api/ssh-client/state", async (_req, res) => {
+  try {
+    ok(res, await sshClientService.getState());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/profiles", async (req, res) => {
+  try {
+    ok(res, await sshClientService.createProfile(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.patch("/api/ssh-client/profiles/:id", async (req, res) => {
+  try {
+    ok(res, await sshClientService.updateProfile(req.params.id, req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/ssh-client/profiles/:id", async (req, res) => {
+  try {
+    ok(res, await sshClientService.deleteProfile(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/import-openssh", async (_req, res) => {
+  try {
+    ok(res, await sshClientService.importOpenSshHosts());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions", async (req, res) => {
+  try {
+    ok(res, await sshClientService.startSession(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/ssh-client/sessions/:id/events", (req, res) => {
+  let detach = () => {};
+  const stream = createSseStream(res, { onClose: () => detach(), heartbeatMs: 10_000 });
+  try {
+    detach = sshClientService.attachSession(req.params.id, stream);
+    stream.comment("ssh-session attached");
+  } catch (error) {
+    stream.send("error", { message: error.message, status: error.status || 500 });
+    stream.close();
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/input", async (req, res) => {
+  try {
+    ok(res, sshClientService.sendInput(req.params.id, req.body?.data));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/resize", async (req, res) => {
+  try {
+    ok(res, sshClientService.resizeSession(req.params.id, req.body?.cols, req.body?.rows));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/host-key", async (req, res) => {
+  try {
+    ok(res, await sshClientService.trustHostKey(req.params.id, req.body?.requestId, Boolean(req.body?.trusted)));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/auth-prompt", async (req, res) => {
+  try {
+    ok(res, sshClientService.answerAuthPrompt(req.params.id, req.body?.promptId, req.body?.answers));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/ssh-client/sessions/:id", async (req, res) => {
+  try {
+    ok(res, sshClientService.closeSession(req.params.id, req.body?.reason));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/ssh-client/sessions/:id/sftp", async (req, res) => {
+  try {
+    ok(res, await sshClientService.listRemote(req.params.id, req.query.path || "."));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/ssh-client/sessions/:id/sftp/download", async (req, res) => {
+  try {
+    const file = await sshClientService.openDownload(req.params.id, req.query.path);
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Content-Length", String(file.size));
+    res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    file.stream.on("error", (error) => {
+      if (!res.headersSent) bad(res, 502, error.message);
+      else res.destroy(error);
+    });
+    file.stream.pipe(res);
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/ssh-client/sessions/:id/sftp/text", async (req, res) => {
+  try {
+    ok(res, await sshClientService.readRemoteText(req.params.id, req.query.path));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/sftp/text", async (req, res) => {
+  try {
+    ok(res, await sshClientService.writeRemoteText(req.params.id, req.body?.path, req.body?.content));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/sftp/mkdir", async (req, res) => {
+  try {
+    ok(res, await sshClientService.makeDirectory(req.params.id, req.body?.path));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/sftp/rename", async (req, res) => {
+  try {
+    ok(res, await sshClientService.renameRemote(req.params.id, req.body?.fromPath, req.body?.toPath));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/sftp/chmod", async (req, res) => {
+  try {
+    ok(res, await sshClientService.chmodRemote(req.params.id, req.body?.path, req.body?.mode));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/sessions/:id/sftp/delete", async (req, res) => {
+  try {
+    ok(res, await sshClientService.removeRemote(req.params.id, req.body?.path, Boolean(req.body?.recursive)));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post(
+  "/api/ssh-client/sessions/:id/sftp/upload",
+  express.raw({ type: "application/octet-stream", limit: "250mb" }),
+  async (req, res) => {
+    try {
+      ok(res, await sshClientService.uploadRemote(req.params.id, req.query.path, req.body));
+    } catch (error) {
+      bad(res, error.status || 500, error.message);
+    }
+  }
+);
+
+app.post("/api/ssh-client/sessions/:id/exec", async (req, res) => {
+  try {
+    ok(res, await sshClientService.execRemote(req.params.id, req.body?.command, req.body?.timeoutMs));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/forwards/:id/start", async (req, res) => {
+  try {
+    ok(res, await sshClientService.startForward(req.params.id, req.body?.sessionId));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/forwards/:id/stop", async (req, res) => {
+  try {
+    ok(res, await sshClientService.stopForward(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/snippets", async (req, res) => {
+  try {
+    ok(res, await sshClientService.saveSnippet(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/ssh-client/snippets/:id", async (req, res) => {
+  try {
+    ok(res, await sshClientService.deleteSnippet(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/ssh-client/forwards", async (req, res) => {
+  try {
+    ok(res, await sshClientService.saveForward(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/ssh-client/forwards/:id", async (req, res) => {
+  try {
+    ok(res, await sshClientService.deleteForward(req.params.id));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.delete("/api/ssh-client/known-hosts", async (req, res) => {
+  try {
+    ok(res, await sshClientService.forgetKnownHost(req.body?.host, req.body?.port));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
 app.get("/api/apps", async (req, res) => {
   try {
     ok(res, await applicationService.listApplications({ fresh: req.query.fresh === "1" }));
@@ -1686,6 +2354,178 @@ app.post("/api/network/speed-test", async (req, res) => {
   }
 });
 
+app.get("/api/packet-capture/status", async (_req, res) => {
+  try {
+    ok(res, await packetCaptureService.status({ force: _req.query.force === "1" }));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/packet-capture/interfaces", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.interfaces({ force: req.query.force === "1" }));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/choose-file", async (_req, res) => {
+  try {
+    ok(res, await packetCaptureService.chooseCaptureFile());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/open", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.openCapture(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/upload", express.raw({ type: "application/octet-stream", limit: "250mb" }), async (req, res) => {
+  try {
+    const filename = String(req.query.filename || "capture.pcapng");
+    ok(res, await packetCaptureService.saveUploadedCapture(filename, req.body));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/read", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.readPackets(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.get("/api/packet-capture/packet/:number", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.packetDetail({
+      number: req.params.number,
+      displayFilter: req.query.displayFilter
+    }));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/start", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.startCapture(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/stop", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.stopCapture(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/analyze", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.analyze(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/follow", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.followStream(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/export", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.exportDissection(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/objects", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.exportObjects(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/bytes", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.packetBytes(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/save-as", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.saveAs(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/merge", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.mergeCaptures(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/reveal", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.reveal(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/help", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.helpLink(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.patch("/api/packet-capture/preferences", async (req, res) => {
+  try {
+    ok(res, await packetCaptureService.updatePreferences(req.body || {}));
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/install-bpf", async (_req, res) => {
+  try {
+    ok(res, await packetCaptureService.installBpfAccess());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
+app.post("/api/packet-capture/close", async (_req, res) => {
+  try {
+    ok(res, packetCaptureService.closeCapture());
+  } catch (error) {
+    bad(res, error.status || 500, error.message);
+  }
+});
+
 app.get("/api/network-monitor/snapshot", async (_req, res) => {
   try {
     ok(res, await networkMonitorService.snapshot());
@@ -1892,6 +2732,383 @@ app.get("/api/ai/usage", async (_req, res) => {
     ok(res, await aiUsage.summary());
   } catch (error) {
     bad(res, 500, error.message);
+  }
+});
+
+app.get("/api/database/overview", async (_req, res) => {
+  try {
+    ok(res, await databaseService.overview());
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/connections", async (_req, res) => {
+  try {
+    ok(res, await databaseService.listConnections());
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/connections", async (req, res) => {
+  try {
+    ok(res, await databaseService.saveConnection(req.body));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.patch("/api/database/connections/:id", async (req, res) => {
+  try {
+    ok(res, await databaseService.saveConnection({ ...req.body, id: req.params.id }));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.delete("/api/database/connections/:id", async (req, res) => {
+  try {
+    ok(res, await databaseService.deleteConnection(req.params.id));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/connections/test", async (req, res) => {
+  try {
+    ok(res, await databaseService.testConnectionDraft(req.body));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/connections/:id/test", async (req, res) => {
+  try {
+    ok(res, await databaseService.testConnection(req.params.id));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/connections/:id/unlock", async (req, res) => {
+  try {
+    ok(res, await databaseService.unlockWrites(req.params.id, req.body?.minutes));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/connections/:id/lock", async (req, res) => {
+  try {
+    ok(res, await databaseService.lockWrites(req.params.id));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/query", async (req, res) => {
+  try {
+    ok(res, await databaseService.execute(req.body));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/history", async (req, res) => {
+  try {
+    ok(res, await databaseService.history({ limit: req.query.limit }));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.delete("/api/database/history", async (_req, res) => {
+  try {
+    ok(res, await databaseService.clearHistory());
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/saved", async (_req, res) => {
+  try {
+    ok(res, await databaseService.listSaved());
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/saved", async (req, res) => {
+  try {
+    ok(res, await databaseService.saveQuery(req.body));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.delete("/api/database/saved/:id", async (req, res) => {
+  try {
+    ok(res, await databaseService.deleteSaved(req.params.id));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/settings", async (_req, res) => {
+  try {
+    ok(res, await databaseService.settings());
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.patch("/api/database/settings", async (req, res) => {
+  try {
+    ok(res, await databaseService.updateSettings(req.body));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/datagrip/sources", async (req, res) => {
+  try {
+    ok(res, await databaseService.discoverDataGripSources({ projectPath: req.query.projectPath }));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/datagrip/import", async (req, res) => {
+  try {
+    ok(res, await databaseService.importDataGripSources({ projectPath: req.body?.projectPath }));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/schema", async (req, res) => {
+  try {
+    ok(res, await databaseService.schema(req.query.connectionId));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/objects", async (req, res) => {
+  try {
+    ok(res, await databaseService.objects(req.query.connectionId, req.query.q));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/object", async (req, res) => {
+  try {
+    ok(res, await databaseService.objectDetail(req.query.connectionId, req.query.name));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.get("/api/database/administration", async (req, res) => {
+  try {
+    ok(res, await databaseService.administration(req.query.connectionId));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+app.post("/api/database/import-csv", async (req, res) => {
+  try {
+    ok(res, await databaseService.importCsv(req.body));
+  } catch (error) {
+    databaseBad(res, error);
+  }
+});
+
+function traceBad(res, error) {
+  res.status(error.status || 500).json({ ok: false, error: error.message || "轨迹操作失败", code: error.code || "trace_error" });
+}
+
+app.get("/api/trace/status", async (_req, res) => {
+  try {
+    ok(res, await traceService.status());
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/accessibility", async (_req, res) => {
+  try {
+    ok(res, await traceService.requestAccessibility());
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.get("/api/trace/day", async (req, res) => {
+  try {
+    ok(res, await traceService.dayData(req.query.date, req.query.query));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.get("/api/trace/report", async (req, res) => {
+  try {
+    ok(res, traceService.reportData(req.query.period, req.query.anchor));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.patch("/api/trace/settings", async (req, res) => {
+  try {
+    ok(res, await traceService.updateSettings(req.body || {}));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/focus/start", async (req, res) => {
+  try {
+    ok(res, traceService.startSession(req.body?.tagID, req.body?.minutes));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/focus/stop", async (_req, res) => {
+  try {
+    ok(res, traceService.stopSession());
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/focus/manual", async (req, res) => {
+  try {
+    ok(res, traceService.manualSession(req.body?.tagID, req.body?.from, req.body?.to));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.delete("/api/trace/focus/:id", async (req, res) => {
+  try {
+    ok(res, traceService.deleteSession(req.params.id));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.put("/api/trace/goals/:tagID", async (req, res) => {
+  try {
+    traceService.setGoal(req.params.tagID, req.body?.kind, req.body?.minutes);
+    ok(res, { saved: true });
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.delete("/api/trace/goals/:tagID", async (req, res) => {
+  try {
+    ok(res, traceService.deleteGoal(req.params.tagID));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/events/:id/tags", async (req, res) => {
+  try {
+    traceService.addManualTag(Number(req.params.id), Number(req.body?.tagID), req.body?.action === "remove");
+    ok(res, { saved: true });
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.delete("/api/trace/events/:id", async (req, res) => {
+  try {
+    ok(res, traceService.deleteEvent(req.params.id));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/tags", async (req, res) => {
+  try {
+    ok(res, traceService.addTag(req.body || {}));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.patch("/api/trace/tags/:id", async (req, res) => {
+  try {
+    ok(res, traceService.updateTag(req.params.id, req.body || {}));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.delete("/api/trace/tags/:id", async (req, res) => {
+  try {
+    ok(res, traceService.deleteTag(req.params.id));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/rules", async (req, res) => {
+  try {
+    ok(res, traceService.addRule(req.body || {}));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.delete("/api/trace/rules/:id", async (req, res) => {
+  try {
+    ok(res, traceService.deleteRule(req.params.id));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/import-legacy", async (_req, res) => {
+  try {
+    ok(res, await traceService.importLegacyData());
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.get("/api/trace/export", async (req, res) => {
+  try {
+    const csv = await traceService.exportCsv(req.query.from, req.query.to);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="my-trace-${req.query.from || "today"}.csv"`);
+    res.send(csv);
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/erase", async (req, res) => {
+  try {
+    ok(res, await traceService.eraseAll(req.body?.confirm));
+  } catch (error) {
+    traceBad(res, error);
+  }
+});
+
+app.post("/api/trace/demo", async (_req, res) => {
+  try {
+    ok(res, await traceService.demoData());
+  } catch (error) {
+    traceBad(res, error);
   }
 });
 
@@ -2191,17 +3408,26 @@ export function exposeServerServices() {
     systemInfoService,
     networkToolService,
     networkMonitorService,
+    packetCaptureService,
     aiConfig,
     aiUsage,
     systemTools,
     piRuntime,
     backupService,
-    uninstallCleanupService
+    uninstallCleanupService,
+    traceService,
+    databaseService,
+    sshClientService,
+    clashConfigService,
+    myCommandService,
+    localTerminalService,
+    clipboardService
   };
 }
 
 export async function startServer({ port = PORT, host = "127.0.0.1" } = {}) {
   await systemMonitorService.ready();
+  await clipboardService.start();
   return new Promise((resolve, reject) => {
     const server = app.listen(port, host, () => {
       const address = server.address();
@@ -2219,6 +3445,11 @@ export async function startServer({ port = PORT, host = "127.0.0.1" } = {}) {
     server.on("close", () => {
       monitorHistoryService.stop();
       networkMonitorService.stop();
+      traceService.stopCapture();
+      packetCaptureService.dispose();
+      sshClientService.dispose();
+      localTerminalService.dispose();
+      clipboardService.dispose();
     });
   });
 }

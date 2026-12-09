@@ -12,6 +12,11 @@ import android.os.PowerManager;
 public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (WirelessAdb.ACTION_RETRY.equals(intent.getAction())) {
+            WirelessAdb.ensureEnabled(context);
+            return;
+        }
+
         Scheduler.scheduleNext(context);
         wakeBriefly(context);
         showLaunchNotification(context);

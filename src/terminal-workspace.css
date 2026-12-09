@@ -1,0 +1,1352 @@
+.twWorkspace {
+  --tw-rail: #111b17;
+  --tw-rail-soft: #192620;
+  --tw-paper: #f5f1e8;
+  --tw-paper-deep: #e9e3d6;
+  --tw-line: #d9d2c4;
+  --tw-ink: #1b2923;
+  --tw-copy: #68766f;
+  --tw-green: #2a7a63;
+  --tw-mint: #74d4b1;
+  --tw-coral: #df6c49;
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  flex: 1;
+  min-height: 620px;
+  overflow: hidden;
+  border: 1px solid #d3cdc1;
+  border-radius: 12px;
+  background: var(--tw-paper);
+  box-shadow: 0 22px 54px rgba(28, 39, 33, 0.12), 0 2px 7px rgba(28, 39, 33, 0.05);
+  font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif;
+}
+
+.twWorkspace button,
+.twWorkspace input,
+.twWorkspace select {
+  font: inherit;
+}
+
+.twWorkspace button {
+  border: 0;
+}
+
+.twRail {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid #18231f;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(96, 209, 164, 0.15), transparent 31%),
+    radial-gradient(circle at 100% 76%, rgba(223, 108, 73, 0.12), transparent 34%),
+    linear-gradient(160deg, #1c2924, #121a17 58%, #0f1613);
+  color: #e7f0eb;
+}
+
+.twRailBrand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 16px 14px 13px;
+}
+
+.twRailBrand > span {
+  display: grid;
+  width: 37px;
+  height: 37px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(157, 231, 201, 0.23);
+  border-radius: 9px 4px 9px 4px;
+  background: linear-gradient(145deg, rgba(90, 207, 163, 0.22), rgba(90, 207, 163, 0.04));
+  color: #8ae2bf;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.twRailBrand > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+
+.twRailBrand strong {
+  font-family: "Iowan Old Style", "Baskerville", "Songti SC", serif;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+
+.twRailBrand small {
+  color: #7d9188;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+}
+
+.twRailBrand > button {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(203, 232, 220, 0.1);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #82968d;
+}
+
+.twRailBrand > button:hover {
+  border-color: rgba(118, 220, 184, 0.32);
+  color: #a0e8cd;
+}
+
+.twRailSearch {
+  display: flex;
+  align-items: center;
+  height: 33px;
+  margin: 0 12px 10px;
+  padding: 0 9px;
+  gap: 7px;
+  border: 1px solid rgba(204, 232, 220, 0.1);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #758a80;
+}
+
+.twRailSearch:focus-within {
+  border-color: rgba(111, 219, 181, 0.4);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.twRailSearch input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #dce9e3;
+  font-size: 10px;
+}
+
+.twRailSearch input::placeholder {
+  color: #6d8178;
+}
+
+.twNewGroup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 33px;
+  margin: 0 12px 12px;
+  gap: 6px;
+  border: 1px solid rgba(126, 220, 185, 0.2);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(82, 194, 154, 0.17), rgba(82, 194, 154, 0.07));
+  color: #a5e4cc;
+  font-size: 9.5px;
+  font-weight: 620;
+}
+
+.twNewGroup:hover {
+  border-color: rgba(126, 220, 185, 0.36);
+  background: rgba(82, 194, 154, 0.15);
+}
+
+.twRailSection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 7px;
+  border-top: 1px solid rgba(204, 232, 220, 0.075);
+  color: #687b72;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.twRailSection small {
+  font-size: 8px;
+}
+
+.twGroupList {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  gap: 3px;
+  padding: 0 8px 12px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.twGroupItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 7px;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #a7b8b0;
+  text-align: left;
+}
+
+.twGroupItem:hover {
+  background: rgba(255, 255, 255, 0.045);
+  color: #e3eee9;
+}
+
+.twGroupItem.active {
+  border-color: rgba(110, 214, 177, 0.12);
+  background: linear-gradient(90deg, rgba(86, 202, 160, 0.18), rgba(86, 202, 160, 0.035));
+  color: #f0faf5;
+  box-shadow: inset 2px 0 0 #63d3ab;
+}
+
+.twGroupGlyph {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 1px solid rgba(201, 231, 219, 0.09);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #71867c;
+}
+
+.twGroupGlyph.live {
+  border-color: rgba(116, 212, 177, 0.24);
+  background: rgba(116, 212, 177, 0.09);
+  color: #8de0c0;
+}
+
+.twGroupCopy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.twGroupCopy strong {
+  overflow: hidden;
+  font-size: 9.6px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.twGroupCopy small {
+  overflow: hidden;
+  color: #687b72;
+  font-family: "SFMono-Regular", Menlo, monospace;
+  font-size: 7.3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.twGroupMeta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #60756b;
+}
+
+.twGroupMeta i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #65d2aa;
+  box-shadow: 0 0 0 3px rgba(101, 210, 170, 0.1);
+}
+
+.twGroupMeta small {
+  font-size: 7px;
+}
+
+.twGroupDelete {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 4px;
+  background: rgba(16, 22, 19, 0.86);
+  color: #8b9f95;
+}
+
+.twGroupItem:hover .twGroupDelete {
+  display: grid;
+}
+
+.twGroupDelete:hover {
+  color: #efaaa0;
+}
+
+.twRailEmpty {
+  padding: 14px 12px;
+  color: #667a71;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.twRailFooter {
+  display: flex;
+  align-items: center;
+  margin-top: auto;
+  padding: 12px 14px;
+  gap: 8px;
+  border-top: 1px solid rgba(204, 232, 220, 0.075);
+  background: rgba(5, 12, 9, 0.17);
+}
+
+.twLiveDot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #67d3ac;
+  box-shadow: 0 0 0 4px rgba(103, 211, 172, 0.11);
+}
+
+.twRailFooter > div {
+  display: grid;
+  gap: 1px;
+}
+
+.twRailFooter strong {
+  color: #cbdad3;
+  font-size: 8.8px;
+  font-weight: 580;
+}
+
+.twRailFooter small {
+  color: #62776d;
+  font-size: 7.8px;
+}
+
+.twMain {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0e1512;
+}
+
+.twMainHeader {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 17px 12px;
+  border-bottom: 1px solid #d9d3c7;
+  background:
+    radial-gradient(circle at 90% -20%, rgba(222, 108, 73, 0.08), transparent 35%),
+    linear-gradient(180deg, #fbf8f1, #f3eee4);
+}
+
+.twHeaderIdentity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.twHeaderGlyph {
+  display: grid;
+  width: 43px;
+  height: 43px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #d3c9b9;
+  border-radius: 11px 4px 11px 4px;
+  background: #fffdf8;
+  color: #a46948;
+}
+
+.twHeaderGlyph.live {
+  border-color: #b8d8cb;
+  background: #f0faf5;
+  color: #2b7d64;
+}
+
+.twHeaderIdentity > div {
+  min-width: 0;
+}
+
+.twHeaderIdentity small {
+  color: #a1846c;
+  font-size: 7.2px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.twHeaderIdentity h2 {
+  overflow: hidden;
+  margin: 1px 0 0;
+  color: #1c2a24;
+  font-family: "Iowan Old Style", "Baskerville", "Songti SC", serif;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.twHeaderIdentity p {
+  margin: 2px 0 0;
+  color: #7d8882;
+  font-size: 8.8px;
+}
+
+.twHeaderActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.twButton {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 9.5px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.twButton.primary {
+  border: 1px solid #1f604f;
+  background: linear-gradient(180deg, #31866d, #246f5a);
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(36, 111, 90, 0.16);
+}
+
+.twButton.primary:hover {
+  background: linear-gradient(180deg, #38957a, #287963);
+}
+
+.twButton.secondary {
+  border: 1px solid #d7cec0;
+  background: rgba(255, 253, 248, 0.72);
+  color: #57645e;
+}
+
+.twButton.secondary:hover {
+  border-color: #beb19f;
+  background: #fffdf8;
+}
+
+.twButton:disabled {
+  opacity: 0.5;
+}
+
+.twIconButton {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid #d7cec0;
+  border-radius: 6px;
+  background: rgba(255, 253, 248, 0.72);
+  color: #6d7973;
+}
+
+.twIconButton:hover {
+  color: #b04b38;
+}
+
+.twIconButton.danger:hover {
+  border-color: #dfb2a7;
+  background: #fff3ef;
+  color: #a94635;
+}
+
+.twSessionToolbar {
+  display: flex;
+  min-height: 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(219, 238, 230, 0.075);
+  background: linear-gradient(180deg, #1b2621, #151f1a);
+}
+
+.twTabsBar {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.twTabsBar::-webkit-scrollbar {
+  display: none;
+}
+
+.twTabsBar button {
+  display: flex;
+  min-width: 112px;
+  max-width: 190px;
+  height: 28px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #81968c;
+}
+
+.twTabsBar button:hover {
+  background: rgba(255, 255, 255, 0.045);
+  color: #c3d6cd;
+}
+
+.twTabsBar button.active {
+  border-color: rgba(112, 213, 178, 0.14);
+  background: rgba(94, 192, 156, 0.11);
+  color: #e2eee9;
+}
+
+.twTabsBar button span {
+  color: #5f756b;
+  font-family: "SFMono-Regular", Menlo, monospace;
+  font-size: 7px;
+}
+
+.twTabsBar button strong {
+  overflow: hidden;
+  font-size: 8.5px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.twTabsBar button small {
+  margin-left: auto;
+  color: #63796f;
+  font-size: 7px;
+}
+
+.twTabsBar .twAddTab {
+  min-width: 26px;
+  max-width: 26px;
+  width: 26px;
+  justify-content: center;
+  color: #748a7f;
+}
+
+.twLayoutTools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 10px;
+}
+
+.twLayoutTools button {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 4px;
+  background: transparent;
+  color: #71877c;
+}
+
+.twLayoutTools button.active,
+.twLayoutTools button:hover {
+  background: rgba(255, 255, 255, 0.075);
+  color: #c4ddd3;
+}
+
+.twLayoutTools button:disabled {
+  opacity: 0.28;
+}
+
+.twHistoryBadge {
+  padding: 2px 6px;
+  border: 1px solid rgba(123, 213, 181, 0.16);
+  border-radius: 4px;
+  background: rgba(94, 192, 156, 0.06);
+  color: #6f9f8c;
+  font-size: 7px;
+  letter-spacing: 0.05em;
+}
+
+.historyPane .twTerminalCanvas {
+  background: #0e1512;
+}
+
+.historyPane .twHistoryHeaderButton {
+  display: inline-flex;
+  width: auto;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 1px solid rgba(126, 220, 185, 0.2);
+  border-radius: 4px;
+  background: rgba(82, 194, 154, 0.1);
+  color: #a5e4cc;
+  font-size: 7.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.historyPane .twHistoryHeaderButton:hover {
+  border-color: rgba(126, 220, 185, 0.38);
+  background: rgba(82, 194, 154, 0.16);
+  color: #e2f7ef;
+}
+
+.twHistoryContinueBar {
+  position: absolute;
+  right: 12px;
+  bottom: 28px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 10px 9px 12px;
+  border: 1px solid rgba(126, 220, 185, 0.2);
+  border-radius: 7px;
+  background: rgba(18, 31, 26, 0.94);
+  box-shadow: 0 9px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(8px);
+}
+
+.twHistoryContinueBar > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.twHistoryContinueBar strong {
+  color: #cce4d9;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.twHistoryContinueBar span {
+  color: #769084;
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.twHistoryContinueBar button {
+  display: inline-flex;
+  height: 28px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border: 1px solid rgba(128, 215, 181, 0.24);
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(82, 194, 154, 0.2), rgba(82, 194, 154, 0.1));
+  color: #bce9d7;
+  font-size: 8.5px;
+  font-weight: 650;
+}
+
+.twHistoryContinueBar button:hover {
+  border-color: rgba(128, 215, 181, 0.42);
+  background: rgba(82, 194, 154, 0.24);
+  color: #effcf6;
+}
+
+.twHistoryContinueBar button:disabled {
+  opacity: 0.6;
+}
+
+.twTerminalGrid {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  gap: 1px;
+  background: #28362f;
+}
+
+.twTerminalGrid.layout-columns.panes-1,
+.twTerminalGrid.layout-rows.panes-1,
+.twTerminalGrid.layout-grid.panes-1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.twTerminalGrid.layout-columns.panes-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.twTerminalGrid.layout-rows.panes-2 { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.twTerminalGrid.layout-grid.panes-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.twTerminalGrid.layout-columns.panes-3,
+.twTerminalGrid.layout-columns.panes-4,
+.twTerminalGrid.layout-rows.panes-3,
+.twTerminalGrid.layout-rows.panes-4,
+.twTerminalGrid.layout-grid.panes-3,
+.twTerminalGrid.layout-grid.panes-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+
+.twTerminalPane {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0e1512;
+}
+
+.twTerminalPane.active {
+  box-shadow: inset 0 0 0 1px rgba(111, 217, 179, 0.18);
+}
+
+.twTerminalPane > header {
+  display: flex;
+  min-height: 31px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 7px 0 10px;
+  border-bottom: 1px solid rgba(218, 238, 229, 0.06);
+  background: #141d19;
+}
+
+.twTerminalPane > header > div:first-child {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.twStatusDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #8a6c4d;
+  box-shadow: 0 0 0 3px rgba(138, 108, 77, 0.1);
+}
+
+.twStatusDot.connected {
+  background: #66d1aa;
+  box-shadow: 0 0 0 3px rgba(102, 209, 170, 0.11);
+}
+
+.twStatusDot.starting,
+.twStatusDot.restarting,
+.twStatusDot.closing {
+  background: #e0aa65;
+  box-shadow: 0 0 0 3px rgba(224, 170, 101, 0.12);
+  animation: twStatusPulse 1.25s ease-in-out infinite;
+}
+
+@keyframes twStatusPulse {
+  0%, 100% { opacity: 0.52; }
+  50% { opacity: 1; }
+}
+
+.twStatusDot.closed {
+  background: #64766d;
+  box-shadow: none;
+}
+
+.twStatusDot.error {
+  background: #ed8b80;
+  box-shadow: 0 0 0 3px rgba(237, 139, 128, 0.11);
+}
+
+.twTerminalPane strong {
+  flex: 0 0 auto;
+  color: #c9d8d2;
+  font-size: 8.8px;
+  font-weight: 620;
+}
+
+.twTerminalPane header small {
+  overflow: hidden;
+  color: #647a6f;
+  font-family: "SFMono-Regular", Menlo, monospace;
+  font-size: 7.2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.twPaneActions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.twPaneActions > button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #6d8378;
+}
+
+.twPaneActions > button:hover {
+  background: rgba(255, 255, 255, 0.055);
+  color: #bad8cb;
+}
+
+.twPaneActions > button.danger:hover {
+  color: #efaaa0;
+}
+
+.twPaneSearch {
+  display: flex;
+  width: 130px;
+  height: 21px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  border: 1px solid rgba(194, 228, 214, 0.13);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.16);
+  color: #71877c;
+}
+
+.twPaneSearch input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #cfddd6;
+  font-size: 8px;
+}
+
+.twPaneSearch button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  color: #71877c;
+}
+
+.twTerminalCanvas {
+  min-height: 0;
+  flex: 1;
+  padding: 5px 7px 2px;
+  overflow: hidden;
+}
+
+.twTerminalCanvas .xterm {
+  height: 100%;
+}
+
+.twTerminalPane > footer {
+  display: flex;
+  min-height: 18px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 14px;
+  padding: 0 9px;
+  border-top: 1px solid rgba(218, 238, 229, 0.05);
+  background: #121b17;
+  color: #5e7369;
+  font-size: 7.2px;
+}
+
+.twTerminalPane > footer span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #718b7f;
+}
+
+.twTerminalOverlay {
+  position: absolute;
+  inset: 31px 0 19px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(14, 21, 18, 0.88);
+  color: #8fa59a;
+  text-align: center;
+  backdrop-filter: blur(5px);
+}
+
+.twTerminalOverlay strong {
+  color: #dfb3a8;
+  font-size: 10px;
+}
+
+.twTerminalOverlay span {
+  max-width: 320px;
+  font-size: 8.7px;
+}
+
+.twWakeButton {
+  display: inline-flex;
+  height: 27px;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 0 10px;
+  border: 1px solid rgba(128, 215, 181, 0.2);
+  border-radius: 5px;
+  background: rgba(112, 201, 168, 0.09);
+  color: #b8dfd0;
+  font-size: 8.5px;
+  font-weight: 650;
+}
+
+.twWakeButton:hover {
+  border-color: rgba(128, 215, 181, 0.34);
+  background: rgba(112, 201, 168, 0.15);
+  color: #e8f8f1;
+}
+
+.twWakeButton:disabled {
+  opacity: 0.58;
+}
+
+.twSessionPlaceholder,
+.twWelcome {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  background:
+    radial-gradient(circle at 50% 10%, rgba(93, 197, 159, 0.08), transparent 31%),
+    linear-gradient(135deg, #121c18, #0c1210);
+  color: #9caf9f;
+  text-align: center;
+}
+
+.twSessionPlaceholder > span,
+.twWelcomeGlyph {
+  display: grid;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 17px;
+  place-items: center;
+  border: 1px solid rgba(120, 219, 184, 0.18);
+  border-radius: 18px 6px 18px 6px;
+  background: rgba(120, 219, 184, 0.06);
+  color: #7ec7ad;
+}
+
+.twSessionPlaceholder h3,
+.twWelcome h2 {
+  margin: 0;
+  color: #d5e3dc;
+  font-family: "Iowan Old Style", "Baskerville", "Songti SC", serif;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.twSessionPlaceholder p,
+.twWelcome p {
+  max-width: 470px;
+  margin: 7px 0 17px;
+  color: #74877e;
+  font-size: 9.5px;
+  line-height: 1.6;
+}
+
+.twWelcome small {
+  margin-bottom: 5px;
+  color: #6e8d7f;
+  font-size: 7.8px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+.twWelcome > div {
+  display: flex;
+  gap: 7px;
+}
+
+.twModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(12, 18, 15, 0.5);
+  backdrop-filter: blur(5px);
+}
+
+.twModal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  width: min(520px, calc(100vw - 48px));
+  overflow: hidden;
+  border: 1px solid #d7cfc2;
+  border-radius: 11px;
+  background: #fbf8f1;
+  box-shadow: 0 30px 80px rgba(15, 22, 18, 0.3);
+}
+
+.twModal > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 15px;
+  border-bottom: 1px solid #e0d9cd;
+  background: linear-gradient(180deg, #fffdf8, #f7f3ea);
+}
+
+.twModal > header > span {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #d8cdbd;
+  border-radius: 9px 4px 9px 4px;
+  background: #fffdf8;
+  color: #a96141;
+}
+
+.twModal > header > div {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+}
+
+.twModal > header small {
+  color: #a48d76;
+  font-size: 7.3px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.twModal h3 {
+  margin: 0;
+  color: #1f2c26;
+  font-family: "Iowan Old Style", "Baskerville", "Songti SC", serif;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.twModal > header > button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  color: #79847e;
+}
+
+.twModalBody {
+  display: grid;
+  padding: 16px;
+  gap: 12px;
+}
+
+.twModalBody label {
+  display: grid;
+  gap: 5px;
+}
+
+.twModalBody label > span,
+.twModeField > span {
+  color: #706b61;
+  font-size: 9px;
+  font-weight: 620;
+}
+
+.twModalBody input {
+  width: 100%;
+  height: 34px;
+  border: 1px solid #d9d2c6;
+  border-radius: 6px;
+  outline: 0;
+  background: #fffdf8;
+  color: #28342e;
+  font-size: 10.5px;
+  padding: 0 9px;
+}
+
+.twModalBody input:focus {
+  border-color: #86b3a1;
+  box-shadow: 0 0 0 3px rgba(59, 135, 107, 0.08);
+}
+
+.twModeField {
+  display: grid;
+  gap: 6px;
+}
+
+.twModeField > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.twModeField button {
+  display: grid;
+  grid-template-columns: 23px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  padding: 9px;
+  gap: 1px 7px;
+  border: 1px solid #ded6c9;
+  border-radius: 7px;
+  background: #f8f4eb;
+  color: #6d776f;
+  text-align: left;
+}
+
+.twModeField button svg {
+  grid-row: span 2;
+  align-self: center;
+}
+
+.twModeField button strong {
+  font-size: 9.5px;
+  font-weight: 650;
+}
+
+.twModeField button small {
+  color: #92998f;
+  font-size: 8px;
+}
+
+.twModeField button.active {
+  border-color: #94c5b2;
+  background: #eff9f4;
+  color: #2d705b;
+}
+
+.twModalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.twEditNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 9px;
+  border: 1px solid #d8e3dc;
+  border-radius: 6px;
+  background: #f0f7f3;
+  color: #5f746a;
+  font-size: 8.8px;
+  line-height: 1.5;
+}
+
+.twEditNote svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #3e826b;
+}
+
+.twError {
+  padding: 8px 9px;
+  border: 1px solid #e4bdb3;
+  border-radius: 6px;
+  background: #fff1ed;
+  color: #a74633;
+  font-size: 9px;
+}
+
+.twToast {
+  position: fixed;
+  right: 25px;
+  bottom: 22px;
+  z-index: 1400;
+  display: flex;
+  max-width: 430px;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border: 1px solid #b9d7ca;
+  border-radius: 7px;
+  background: #edf8f2;
+  color: #276650;
+  box-shadow: 0 12px 28px rgba(34, 54, 45, 0.16);
+  font-size: 10px;
+}
+
+.twToast.error {
+  border-color: #e5beb4;
+  background: #fff2ee;
+  color: #a44331;
+}
+
+.twToast button {
+  display: grid;
+  place-items: center;
+  padding: 0 0 0 5px;
+  background: transparent;
+  color: inherit;
+}
+
+
+.twWorkspace.embedded {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #0e1512;
+}
+
+.twWorkspace.embedded .twMainHeader {
+  padding-top: 11px;
+  padding-bottom: 10px;
+}
+
+.twEmbeddedNav {
+  display: flex;
+  min-height: 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 10px;
+  border-bottom: 1px solid #2a3731;
+  background: linear-gradient(180deg, #17211d, #121a17);
+}
+
+.twEmbeddedTitle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding-right: 9px;
+  border-right: 1px solid rgba(202, 232, 220, 0.09);
+  color: #859b90;
+}
+
+.twEmbeddedTitle > span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid rgba(116, 212, 177, 0.15);
+  border-radius: 6px;
+  color: #74c7aa;
+}
+
+.twEmbeddedTitle > div {
+  display: grid;
+  gap: 1px;
+}
+
+.twEmbeddedTitle strong {
+  color: #c9d9d1;
+  font-size: 8.5px;
+  font-weight: 620;
+}
+
+.twEmbeddedTitle small {
+  color: #63786e;
+  font-size: 7px;
+}
+
+.twEmbeddedGroups {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.twEmbeddedGroups::-webkit-scrollbar {
+  display: none;
+}
+
+.twEmbeddedGroups button {
+  display: flex;
+  min-width: 0;
+  max-width: 180px;
+  height: 26px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  overflow: hidden;
+  background: transparent;
+  color: #7e9389;
+  font-size: 8.2px;
+  white-space: nowrap;
+}
+
+.twEmbeddedGroups button:hover {
+  background: rgba(255, 255, 255, 0.045);
+  color: #c0d3ca;
+}
+
+.twEmbeddedGroups button.active {
+  border-color: rgba(112, 213, 178, 0.15);
+  background: rgba(94, 192, 156, 0.11);
+  color: #e2eee9;
+}
+
+.twEmbeddedGroups button > span:not(.twStatusDot) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.twEmbeddedGroups button small {
+  color: #60766b;
+  font-size: 7px;
+}
+
+.twEmbeddedNew,
+.twEmbeddedExit {
+  display: flex;
+  height: 26px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 1px solid rgba(121, 216, 183, 0.14);
+  border-radius: 5px;
+  background: rgba(94, 192, 156, 0.07);
+  color: #82c9af;
+  font-size: 8px;
+}
+
+.twEmbeddedExit {
+  border-color: rgba(203, 232, 220, 0.1);
+  background: transparent;
+  color: #71877c;
+}
+
+@media (max-width: 1100px) {
+  .twWorkspace {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .twHeaderActions .twButton.secondary span {
+    display: none;
+  }
+}

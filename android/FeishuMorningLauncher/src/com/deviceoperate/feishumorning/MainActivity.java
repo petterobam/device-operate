@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         ensureNotificationChannel();
         requestNotificationPermission();
+        ConnectionKeeper.start(this);
         long next = Scheduler.scheduleNext(this);
         setContentView(buildStatusView(next));
     }

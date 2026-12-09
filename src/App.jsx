@@ -22,9 +22,11 @@ import {
   CalendarClock,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleAlert,
   Clock3,
+  Command,
   Cpu,
   Database,
   FileText,
@@ -59,6 +61,7 @@ import {
   Square,
   Tag,
   Terminal,
+  Radio,
   Trash2,
   TrendingUp,
   User,
@@ -68,13 +71,32 @@ import {
   KeyRound,
   Wrench,
   X,
-  Zap
+  Zap,
+  LayoutDashboard,
+  ChartNoAxesColumnIncreasing,
+  ListTree,
+  Tags,
+  AppWindowMac,
+  FolderKanban,
+  Rows3,
+  Focus,
+  ChartSpline,
+  ListFilter,
+  SlidersHorizontal
 } from "lucide-react";
 import { geoGraticule10, geoPath } from "d3-geo";
 import { feature as topojsonFeature } from "topojson-client";
 import worldAtlas from "world-atlas/countries-110m.json";
 import { buildNetworkArc, createNetworkWorldProjection, NETWORK_WORLD_HEIGHT, NETWORK_WORLD_WIDTH } from "./network-map.js";
+import DatabaseManager from "./DatabaseManager.jsx";
 import { parseSseStream } from "../server/sse.js";
+import { TraceWorkspace } from "./TraceWorkspace.jsx";
+import PacketCaptureManager from "./PacketCaptureManager.jsx";
+import SshClientWorkspace from "./SshClientWorkspace.jsx";
+import MyCommandsWorkspace from "./MyCommandsWorkspace.jsx";
+import ClipboardWorkspace from "./ClipboardWorkspace.jsx";
+import ClashConfigWorkspace from "./ClashConfigWorkspace.jsx";
+import { PACKET_CAPTURE_MENUS } from "../shared/packet-capture-menus.js";
 import "./styles.css";
 
 async function requestJson(method, path, payload) {
@@ -168,6 +190,81 @@ function removeMenuSnapshot(key) {
     // An unavailable localStorage must not block menu management.
   }
 }
+
+const TRACE_VIEW_OPTIONS = [
+  {
+    id: "overview",
+    label: "概览",
+    description: "今天的时间分布、专注度与最近活动",
+    icon: LayoutDashboard
+  },
+  {
+    id: "lanes",
+    label: "并行轨迹",
+    description: "按标签和应用铺开一天，查看同时发生的活动",
+    icon: ChartNoAxesColumnIncreasing
+  },
+  {
+    id: "timeline",
+    label: "时间线",
+    description: "从标签逐层展开到应用、文件和网页",
+    icon: ListTree
+  },
+  {
+    id: "by-tag",
+    label: "按标签",
+    description: "按开发、办公、学习等标签汇总时间",
+    icon: Tags
+  },
+  {
+    id: "by-app",
+    label: "按应用",
+    description: "查看每个应用及其窗口的停留时长",
+    icon: AppWindowMac
+  },
+  {
+    id: "projects",
+    label: "项目",
+    description: "从文件路径自动识别项目并汇总投入",
+    icon: FolderKanban
+  },
+  {
+    id: "records",
+    label: "逐条记录",
+    description: "逐次查看停留、路径、网址与手动标签",
+    icon: Rows3
+  },
+  {
+    id: "focus",
+    label: "专注与目标",
+    description: "手动时段、每日目标和专注度分析",
+    icon: Focus
+  },
+  {
+    id: "reports",
+    label: "报告",
+    description: "按周、月和年查看趋势与回顾",
+    icon: ChartSpline
+  },
+  {
+    id: "tags",
+    label: "标签",
+    description: "管理内置、自定义标签与应用/站点来源",
+    icon: Tags
+  },
+  {
+    id: "rules",
+    label: "规则",
+    description: "按应用、路径、网址或窗口标题自动归类",
+    icon: ListFilter
+  },
+  {
+    id: "settings",
+    label: "设置",
+    description: "隐私范围、辅助功能、同步、导出与清理",
+    icon: SlidersHorizontal
+  }
+];
 
 const SYSTEM_SETTING_CARDS = [
   {
@@ -305,7 +402,17 @@ function App() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [activeSection, setActiveSection] = useState("processes");
-  const [appsExpanded, setAppsExpanded] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem("device-operate:sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [appsExpanded, setAppsExpanded] = useState(false);
+  const [traceView, setTraceView] = useState("overview");
+  const [packetCaptureView, setPacketCaptureView] = useState("capture");
+  const [databaseView, setDatabaseView] = useState("query");
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [systemSettingView, setSystemSettingView] = useState(null);
   const [systemInfoExpanded, setSystemInfoExpanded] = useState(false);
@@ -321,6 +428,14 @@ function App() {
   const [showCreate, setShowCreate] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ running: false, completed: 0, total: 0 });
   const [batchMessage, setBatchMessage] = useState("");
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("device-operate:sidebar-collapsed", sidebarCollapsed ? "1" : "0");
+    } catch {
+      // Sidebar preference is cosmetic; storage failure must not block the app.
+    }
+  }, [sidebarCollapsed]);
 
   const allTasks = useMemo(() => [...tasks.launchd, ...tasks.cron], [tasks]);
   const missingRemarkCount = useMemo(() => allTasks.filter((task) => !task.note?.trim()).length, [allTasks]);
@@ -518,21 +633,56 @@ function App() {
     }
   }
 
+  function expandOnlyNavGroup(group = null) {
+    setAppsExpanded(group === "apps");
+    setSettingsExpanded(group === "system-settings");
+    setSystemInfoExpanded(group === "system-info");
+    setToolsExpanded(group === "tools");
+    setAgentExpanded(group === "agent");
+  }
+
+  function toggleNavGroup(group, section) {
+    const isExpanded = {
+      apps: appsExpanded,
+      "system-settings": settingsExpanded,
+      "system-info": systemInfoExpanded,
+      tools: toolsExpanded,
+      agent: agentExpanded
+    }[group];
+    setActiveSection(section);
+    expandOnlyNavGroup(isExpanded ? null : group);
+  }
+
   function showSystemSettingFromNav(id) {
     setActiveSection("system-settings");
-    setSettingsExpanded(true);
     setSystemSettingView(id);
+    expandOnlyNavGroup("system-settings");
+    setError("");
+  }
+
+  function showTraceView(id) {
+    setActiveSection("trace");
+    setTraceView(id);
     setError("");
   }
 
   const selectedSystemSetting = SYSTEM_SETTING_CARDS.find(({ id }) => id === systemSettingView) || null;
 
   return (
-    <div className="shell">
+    <div className={`shell ${sidebarCollapsed ? "sidebarCollapsed" : ""}`}>
       <aside className="sidebar">
         <div className="brand">
           <Activity size={22} />
           <span>我的macOS</span>
+          <button
+            className="sidebarCollapseButton"
+            type="button"
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+            aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+            title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+          >
+            {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+          </button>
         </div>
         <div className="navSectionLabel">快捷访问</div>
         <button className={`navItem navItemPrimary ${activeSection === "processes" ? "active" : ""}`} onClick={() => setActiveSection("processes")} title="进程管理">
@@ -551,14 +701,65 @@ function App() {
           <Globe size={18} />
           <span>网络足迹</span>
         </button>
+        <div className="navSectionLabel navSectionLabelSpaced">工作台</div>
+        <div className="navGroup">
+          <button
+            className={`navItem navItemTrace ${activeSection === "trace" ? "active" : ""}`}
+            onClick={() => setActiveSection("trace")}
+            title="我的轨迹"
+          >
+            <Activity size={18} />
+            <span>我的轨迹</span>
+          </button>
+        </div>
+        <div className="navGroup">
+          <button
+            className={`navItem ${activeSection === "database" ? "active" : ""}`}
+            onClick={() => setActiveSection("database")}
+            title="我的数据库"
+          >
+            <Database size={18} />
+            <span>我的数据库</span>
+          </button>
+        </div>
+        <div className="navGroup">
+          <button
+            className={`navItem ${activeSection === "commands" ? "active" : ""}`}
+            onClick={() => setActiveSection("commands")}
+            title="我的命令"
+          >
+            <Command size={18} />
+            <span>我的命令</span>
+          </button>
+        </div>
+        <div className="navGroup">
+          <button
+            className={`navItem ${activeSection === "ssh" ? "active" : ""}`}
+            onClick={() => setActiveSection("ssh")}
+            title="SSH 客户端"
+          >
+            <Terminal size={18} />
+            <span>SSH 客户端</span>
+          </button>
+        </div>
+        <div className="navGroup">
+          <button
+            className={`navItem ${activeSection === "packet-capture" ? "active" : ""}`}
+            onClick={() => {
+              setActiveSection("packet-capture");
+              expandOnlyNavGroup(null);
+            }}
+            title="抓包工具"
+          >
+            <Radio size={18} />
+            <span>抓包工具</span>
+          </button>
+        </div>
         <div className="navSectionLabel navSectionLabelSpaced">应用</div>
         <div className="navGroup">
           <button
             className={`navItem ${["apps", "files", "login-items", "permissions"].includes(activeSection) ? "active" : ""}`}
-            onClick={() => {
-              setActiveSection("apps");
-              setAppsExpanded((expanded) => !expanded);
-            }}
+            onClick={() => toggleNavGroup("apps", "apps")}
             aria-expanded={appsExpanded}
             aria-controls="apps-subnav"
             title="我的应用"
@@ -575,7 +776,7 @@ function App() {
                 ["login-items", "开机启动", <Power size={15} />],
                 ["permissions", "应用授权", <ShieldCheck size={15} />]
               ].map(([id, label, icon]) => (
-                <button key={id} className={activeSection === id ? "selected" : ""} onClick={() => { setActiveSection(id); setAppsExpanded(true); }} title={label}>
+                <button key={id} className={activeSection === id ? "selected" : ""} onClick={() => { setActiveSection(id); expandOnlyNavGroup("apps"); }} title={label}>
                   {icon}
                   <span>{label}</span>
                 </button>
@@ -588,9 +789,8 @@ function App() {
           <button
             className={`navItem ${activeSection === "system-settings" ? "active" : ""}`}
             onClick={() => {
-              setActiveSection("system-settings");
               setSystemSettingView(null);
-              setSettingsExpanded((expanded) => !expanded);
+              toggleNavGroup("system-settings", "system-settings");
             }}
             aria-expanded={settingsExpanded}
             aria-controls="settings-subnav"
@@ -616,14 +816,10 @@ function App() {
             </div>
           )}
         </div>
-        <div className="navSectionLabel navSectionLabelSpaced">系统信息</div>
         <div className="navGroup">
           <button
             className={`navItem ${activeSection === "system-info" ? "active" : ""}`}
-            onClick={() => {
-              setActiveSection("system-info");
-              setSystemInfoExpanded((expanded) => !expanded);
-            }}
+            onClick={() => toggleNavGroup("system-info", "system-info")}
             aria-expanded={systemInfoExpanded}
             aria-controls="system-info-subnav"
             title="系统信息"
@@ -648,7 +844,7 @@ function App() {
                   onClick={() => {
                     setActiveSection("system-info");
                     setSystemInfoView(id);
-                    setSystemInfoExpanded(true);
+                    expandOnlyNavGroup("system-info");
                   }}
                   title={label}
                 >
@@ -664,9 +860,8 @@ function App() {
           <button
             className={`navItem ${activeSection === "tools" ? "active" : ""}`}
             onClick={() => {
-              setActiveSection("tools");
               setToolsView(null);
-              setToolsExpanded((expanded) => !expanded);
+              toggleNavGroup("tools", "tools");
             }}
             aria-expanded={toolsExpanded}
             aria-controls="tools-subnav"
@@ -679,27 +874,49 @@ function App() {
           {toolsExpanded && (
             <div className="subnav" id="tools-subnav">
               <button
+                className={activeSection === "tools" && toolsView === "clash" ? "selected" : ""}
+                onClick={() => {
+                  setActiveSection("tools");
+                  setToolsView("clash");
+                  expandOnlyNavGroup("tools");
+                }}
+                title="Clash / Mihomo 配置"
+              >
+                <ShieldCheck size={15} />
+                <span>Clash / Mihomo</span>
+              </button>
+              <button
                 className={activeSection === "tools" && toolsView === "ssh" ? "selected" : ""}
                 onClick={() => {
                   setActiveSection("tools");
                   setToolsView("ssh");
-                  setToolsExpanded(true);
+                  expandOnlyNavGroup("tools");
                 }}
-                title="SSH 管理"
+                title="SSH 密钥与配置"
               >
                 <KeyRound size={15} />
-                <span>SSH 管理</span>
+                <span>SSH 密钥与配置</span>
               </button>
             </div>
           )}
         </div>
+        <div className="navGroup">
+          <button
+            className={`navItem ${activeSection === "clipboard" ? "active" : ""}`}
+            onClick={() => {
+              setActiveSection("clipboard");
+              expandOnlyNavGroup(null);
+            }}
+            title="我的剪贴板"
+          >
+            <Copy size={18} />
+            <span>我的剪贴板</span>
+          </button>
+        </div>
         <div className="navGroup agentNavGroup">
           <button
             className={`navItem ${activeSection === "agent" ? "active" : ""}`}
-            onClick={() => {
-              setActiveSection("agent");
-              setAgentExpanded((expanded) => !expanded);
-            }}
+            onClick={() => toggleNavGroup("agent", "agent")}
             aria-expanded={agentExpanded}
             aria-controls="agent-subnav"
             title="Agent 管理"
@@ -734,8 +951,8 @@ function App() {
         </div>
       </aside>
 
-      <main className="workspace">
-        {activeSection === "storage" ? (
+      <main className={`workspace ${activeSection === "database" ? "databaseWorkspace" : ""}`}>
+        {activeSection === "database" ? null : activeSection === "storage" ? (
           <header className="topbar storageTopbar">
             <div>
               <h1>存储空间</h1>
@@ -775,6 +992,33 @@ function App() {
             <div>
               <h1>网络足迹</h1>
               <p>按应用观察本机对外访问与入站服务，并将公网目标映射到国家和省级地区。</p>
+            </div>
+          </header>
+        ) : activeSection === "commands" ? (
+          <header className="topbar">
+            <div>
+              <h1>我的命令</h1>
+              <p>记住命令与执行目录，把高频操作收进分组，并在多标签、多窗格终端里随时复用。</p>
+            </div>
+          </header>
+        ) : activeSection === "ssh" ? (
+          <header className="topbar">
+            <div>
+              <h1>SSH 工作台</h1>
+              <p>内置终端、SFTP、端口转发、远程状态与主机密钥校验。</p>
+            </div>
+          </header>
+        ) : activeSection === "trace" ? (
+          <header className="topbar">
+            <div>
+              <h1>{TRACE_VIEW_OPTIONS.find((item) => item.id === traceView)?.label || "我的轨迹"}</h1>
+              <p>{TRACE_VIEW_OPTIONS.find((item) => item.id === traceView)?.description || "自动记录你在 Mac 上使用的应用、窗口、文件和网页"}</p>
+            </div>
+            <div className="topbarActions">
+              <button className="primaryButton" onClick={() => showTraceView("overview")}>
+                <Activity size={16} />
+                <span>打开轨迹</span>
+              </button>
             </div>
           </header>
         ) : activeSection === "apps" ? (
@@ -834,11 +1078,31 @@ function App() {
             </div>
             <div className="topbarActions" />
           </header>
+        ) : activeSection === "packet-capture" ? (
+          <header className="topbar packetCaptureTopbar">
+            <div>
+              <h1>抓包工具 · {PACKET_CAPTURE_MENUS.find((menu) => menu.id === packetCaptureView)?.label || "捕获"}</h1>
+              <p>{PACKET_CAPTURE_MENUS.find((menu) => menu.id === packetCaptureView)?.description || "按 Wireshark 功能菜单捕获、解析和分析网络数据包。"}</p>
+            </div>
+            <div className="topbarActions">
+              <button className="secondaryButton" onClick={() => setPacketCaptureView("capture")}>
+                <Radio size={15} />
+                <span>捕获工作台</span>
+              </button>
+            </div>
+          </header>
+        ) : activeSection === "clipboard" ? (
+          <header className="topbar">
+            <div>
+              <h1>我的剪贴板</h1>
+              <p>自动记录本机复制过的文字、截图和文件关联；浏览、搜索、预览并快速复用，媒体可随时手动清理。</p>
+            </div>
+          </header>
         ) : activeSection === "tools" ? (
           <header className="topbar">
             <div>
-              <h1>{toolsView === "ssh" ? "SSH 管理" : "工具配置"}</h1>
-              <p>{toolsView === "ssh" ? "管理本机 SSH Key 与 ~/.ssh/config 主机配置。" : "集中管理开发与运维工具的本机配置。"}</p>
+              <h1>{toolsView === "clash" ? "Clash / Mihomo 配置" : toolsView === "ssh" ? "SSH 密钥与配置" : "工具配置"}</h1>
+              <p>{toolsView === "clash" ? "管理直连白名单、基础路由与 Clash/Mihomo 配置预览。" : toolsView === "ssh" ? "管理本机 SSH Key 与 ~/.ssh/config；SSH 终端位于“工作台 > SSH 客户端”。" : "集中管理开发与运维工具的本机配置。"}</p>
             </div>
           </header>
         ) : (
@@ -911,6 +1175,14 @@ function App() {
           </section>
         ) : activeSection === "network-monitor" ? (
           <NetworkMonitorManager />
+        ) : activeSection === "database" ? (
+          <DatabaseManager view={databaseView} onNavigate={setDatabaseView} />
+        ) : activeSection === "commands" ? (
+          <MyCommandsWorkspace />
+        ) : activeSection === "ssh" ? (
+          <SshToolsManager />
+        ) : activeSection === "trace" ? (
+          <TraceWorkspace view={traceView} api={api} onView={showTraceView} tabs={TRACE_VIEW_OPTIONS} />
         ) : activeSection === "apps" ? (
           <ApplicationsManager />
         ) : activeSection === "processes" ? (
@@ -925,6 +1197,10 @@ function App() {
           <SystemSettingsManager selectedId={systemSettingView} onSelect={setSystemSettingView} />
         ) : activeSection === "system-info" ? (
           <SystemInfoManager view={systemInfoView} />
+        ) : activeSection === "packet-capture" ? (
+          <PacketCaptureManager view={packetCaptureView} onSelect={setPacketCaptureView} />
+        ) : activeSection === "clipboard" ? (
+          <ClipboardWorkspace />
         ) : activeSection === "tools" ? (
           <ToolsConfigManager view={toolsView} onSelect={setToolsView} />
         ) : (
@@ -3926,7 +4202,21 @@ async function copyTextToClipboard(value) {
   if (!copied) throw new Error("当前环境不允许访问剪贴板");
 }
 
+function SshToolsManager() {
+  const [view, setView] = useState("client");
+  return (
+    <div className="sshFeatureShell">
+      <div className="sshFeatureTabs">
+        <button type="button" className={view === "client" ? "active" : ""} onClick={() => setView("client")}><Terminal size={15} /><span>连接工作台</span></button>
+        <button type="button" className={view === "config" ? "active" : ""} onClick={() => setView("config")}><KeyRound size={15} /><span>密钥与 ~/.ssh/config</span></button>
+      </div>
+      {view === "client" ? <SshClientWorkspace onOpenConfig={() => setView("config")} /> : <SshManager />}
+    </div>
+  );
+}
+
 function ToolsConfigManager({ view, onSelect }) {
+  if (view === "clash") return <ClashConfigWorkspace />;
   if (view === "ssh") return <SshManager />;
   return (
     <section className="toolsConfigPanel">
@@ -3938,9 +4228,14 @@ function ToolsConfigManager({ view, onSelect }) {
         </div>
       </div>
       <div className="toolsConfigGrid">
+        <button type="button" className="toolConfigCard clashToolCard" onClick={() => onSelect("clash")}>
+          <span className="toolConfigIcon"><ShieldCheck size={21} /></span>
+          <span className="toolConfigCopy"><strong>Clash / Mihomo 配置</strong><small>直连白名单、基础路由与 YAML 实时预览</small></span>
+          <ChevronRight size={16} />
+        </button>
         <button type="button" className="toolConfigCard" onClick={() => onSelect("ssh")}>
           <span className="toolConfigIcon"><KeyRound size={21} /></span>
-          <span className="toolConfigCopy"><strong>SSH 管理</strong><small>SSH Key 与 ~/.ssh/config</small></span>
+          <span className="toolConfigCopy"><strong>SSH 密钥与配置</strong><small>SSH Key 与 ~/.ssh/config；连接终端位于工作台</small></span>
           <ChevronRight size={16} />
         </button>
       </div>

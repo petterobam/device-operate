@@ -1,6 +1,6 @@
 # 我的macOS · Device Operate
 
-一个窗口管理你的 Mac：实时资源监控、应用治理、存储清理、网络足迹与系统定时任务。
+一个窗口管理你的 Mac：实时资源监控、应用治理、存储清理、网络足迹、抓包工具与系统定时任务。
 
 [下载 macOS 版](https://github.com/petterobam/device-operate/releases/latest) · [产品介绍页](https://petterobam.github.io/device-operate/) · [查看界面截图](#界面)
 
@@ -13,8 +13,15 @@
 - 存储分类、大文件、缓存清理与安全确认
 - 按应用聚合的外联 / 入站 / 监听连接，世界地图与 Clash/Mihomo 代理透视
 - LaunchAgent / LaunchDaemon / Crontab 统一管理与执行日志
+- 内置 SSH 客户端工作台：多标签终端、主机分组/标签、SFTP 文件、端口转发、远程状态、会话片段与主机指纹校验
+- 工具板块内置“我的剪贴板”：自动记录文字、截图、文件与富文本，支持浏览、搜索、预览、复制、多选删除和手动清理媒体
+- 工具板块内置 Clash / Mihomo 配置：自动发现主配置与 Clash Verge profile，集中管理直连白名单、基础路由、YAML 预览与域名命中测试
 - 真实 `~/.ssh` 管理、文件关联与应用授权
-- 本地优先，不抓包、不上传系统数据
+- “我的轨迹”自动记录前台应用、窗口、文件与网页，并提供轨迹、时间线、项目、逐条记录、专注、报告与标签规则
+- “抓包工具”内置 libpcap 抓包 helper 与自研协议解析器，提供实时抓包、显示过滤、数据包解析、会话/端点统计、跟随流与导出
+- 本地优先；网络足迹不抓取载荷，抓包工具只在用户主动开始时读取数据包，且不上传系统数据
+- 「我的数据库」工作台：复用 Locus 的连接、查询、对象、历史、导入导出与受保护写入模型，支持 SQLite / PostgreSQL / MySQL / Redis
+- 「我的命令」工作台：初始化 shell 历史并注入可卸载的全局 zsh 监听，按“命令 + 执行目录”统计所有终端里的最近与高频命令；支持业务分组、目录坐标、命令多选批量终端组，以及内嵌的全宽终端工作区
 
 ## 界面
 
@@ -26,14 +33,84 @@
 | --- | --- |
 | ![存储空间](docs/assets/app-storage.png) | ![系统定时任务](docs/assets/app-tasks.png) |
 
+## 我的轨迹
+
+侧边栏的“我的轨迹”是应用内建的本机活动记录与时间分析工作区，不依赖或启动外部 Trace 应用。菜单覆盖参考应用的完整功能：
+
+- 概览、并行轨迹、时间线、按标签、按应用、项目、逐条记录
+- 专注与目标、报告、标签、规则、设置
+
+原生采集组件通过 macOS Accessibility API 读取前台应用与当前窗口，Node 服务负责 SQLite 存储、标签规则、专注时段和分析，React 界面负责所有展示与操作。数据保存在 `~/.config/device-operate/trace.sqlite`，不会上传。首次使用需要在系统设置中授予辅助功能权限；未授权时仍可记录前台应用，但读不到窗口标题、文件路径和网页地址。
+
+参考源码检出到 `refs/Trace` 并已加入 `.gitignore`，不会进入主仓库提交。原生采集组件随 `npm run build:native` 构建，也可单独运行 `bash scripts/build_trace_capture_helper.sh`。
+
+## 我的命令
+
+侧边栏的“工作台 > 我的命令”把 shell 历史、可复用命令和本地终端放在同一个工作区：
+
+- 首次进入可安装全局 zsh 监听并导入 `~/.zsh_history`、`~/.bash_history` 或 fish history
+- 全局监听通过 `~/.zshrc` 中的可卸载管理块覆盖 Terminal、Warp、iTerm 等所有交互式 zsh，不只记录应用内终端
+- 统计键同时包含命令内容和执行前目录；从历史导入的旧记录通常没有可靠目录，会明确显示“目录未记录”
+- 可以创建分组、保存常用命令、记录目录坐标，并从高频或最近统计中把命令收进分组
+- 命令卡可一键在“我的命令”内启动终端
+- 在一个命令分组里可多选命令，选择“分栏同时运行”或“每个命令一个 Tab”，批量创建并启动终端组
+- 终端组直接挂在业务命令分组下；点击分组后左侧展开相关终端组，不再保留独立的“终端组”导航项
+- 终端组标题栏提供“编辑”，创建后可修改名称和说明，不会重启当前会话或重跑启动命令
+- 应用内终端与全局监听会自动去重，不会把同一条命令记录两次
+- 终端内容支持选择复制、全选和运行态粘贴；历史预览可直接复制，激活后可输入并使用 `↑` 调用历史命令
+- “运行到终端”会复用同业务分组中已有的活动终端；只有没有活动会话时才创建新的终端组
+- 终端会话具备自动恢复：shell 退出后保持同一窗格和历史，自动恢复最后目录；连续失败时可手动“唤醒终端”，且不会重跑启动命令
+
+数据保存在 `~/.config/device-operate/my-commands/`，只存在本机，不上传。详细说明见 [`docs/my-commands.md`](docs/my-commands.md)。
+
+## 我的剪贴板
+
+侧边栏的“工具 > 我的剪贴板”会持续监听 macOS 粘贴板：
+
+- 文字直接保存到本地索引，支持全文搜索、预览和一键复制
+- 截图、PDF、RTF、HTML 等非文字内容保存到 `~/.config/device-operate/clipboard/media/`，历史记录保留路径关联
+- 复制文件时记录原文件路径，可在 Finder 中定位或在默认应用中打开
+- 可暂停监听、捕获当前剪贴板、多选删除，或单独清除媒体而保留文字历史
+- 所有数据只保存在本机，不会上传
+
+原生采集 helper 随 `npm run build:native` 构建，源码位于 `native/clipboard-history/main.swift`。应用监听开启后每 0.45 秒检查一次 macOS 粘贴板变化；重复内容只在离开最新记录后再次复制时重新记录。
+
+## Clash / Mihomo 配置
+
+侧边栏的“工具配置 > Clash / Mihomo”用于在本机维护 Clash 配置，不读取或上传订阅内容：
+
+- 自动发现运行中的配置、`~/.config/mihomo/config.yaml`、`~/.config/clash/config.yaml` 与 Clash Verge profile
+- 编辑混合端口、模式、日志等级、控制接口、局域网、IPv6、DNS 与 TUN 开关
+- 集中维护 `DIRECT` 白名单，支持域名、域名后缀、关键字、IPv4 / IPv6 CIDR、进程与端口规则
+- 右侧实时预览可管理字段的 YAML，并输入域名模拟最终命中的规则与出口策略
+- 保存时只合并可管理字段，代理节点、策略组和其他配置原样保留；写入前生成 `.device-operate.bak` 备份
+- 代理密钥、节点和订阅内容不会返回给前端预览；保存后重启 Clash / Mihomo 生效
+
+## SSH 客户端工作台
+
+侧边栏的“工具配置 > SSH 客户端”把 SSH 连接、文件传输和转发放进了应用本身，不启动也不依赖单独的 SSH 客户端：
+
+![SSH 客户端工作台](docs/assets/ssh-client.png)
+
+- 多标签交互终端，支持终端尺寸同步、`⌘C` / `⌘V` 复制粘贴、右键剪贴板菜单、输出搜索、清屏、链接打开与命令片段
+- 主机分组、标签、主题色、跳板机、保活、登录后自动命令和可选会话日志
+- 私钥、SSH Agent、密码与 keyboard-interactive；密码和私钥口令只在本次连接内存中使用
+- 首次连接确认 SHA-256 主机指纹，保存到应用自己的 `known_hosts`；指纹变化时拒绝自动覆盖
+- SFTP 目录浏览、上传、下载、重命名、权限修改、递归删除与 1 MiB 内文本文件编辑
+- 本地、远程和 SOCKS5 动态端口转发，默认仅监听回环地址
+- 远端系统、负载、磁盘与内存状态简报
+- 可从 `~/.ssh/config` 导入现有 Host，同时保留原有 Key 与配置管理页
+
+实现使用应用内 Node 服务、`ssh2` 协议库和 xterm.js，不包含 Motty 的 Go 可执行文件或运行时依赖。功能模型参考并重新实现自 [Motty](https://github.com/t8y2/motty)（MIT），参考源码固定检出在 `refs/motty` 并已加入 `.gitignore`。详细边界见 [`docs/ssh-client.md`](docs/ssh-client.md)。
+
 ## 安装
 
-1. 从 [Releases](https://github.com/petterobam/device-operate/releases/latest) 下载 `My-macOS-0.1.0-arm64.dmg`
+1. 从 [Releases](https://github.com/petterobam/device-operate/releases/latest) 下载 `My-macOS-0.2.0-arm64.dmg`
 2. 打开 DMG，把「我的macOS」拖入「应用程序」
 3. 首次打开：已完成 Developer ID 签名与 Apple 公证，无需绕过 Gatekeeper
 4. 按需授予完全磁盘访问 / 自动化权限，以启用应用授权、登录项等完整能力
 
-要求：macOS 13+，Apple Silicon（arm64）。
+要求：macOS 13+，Apple Silicon（arm64）；“我的轨迹”的窗口级采集需要 macOS 14+ 与辅助功能权限。
 
 ---
 
