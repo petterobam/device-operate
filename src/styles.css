@@ -4749,6 +4749,297 @@ input:focus {
   left: 0;
 }
 
+/* 进程管理：可折叠资源大盘 + 进程/应用子 tab */
+.processesToolbar {
+  grid-template-columns: minmax(240px, 1fr) auto auto 34px;
+}
+
+.processDashboardToggle {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.processDashboard {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  flex-direction: column;
+  /* Reserve at least four process rows for the list below; anything taller
+     scrolls inside the dashboard instead of squeezing the list. */
+  max-height: min(500px, max(200px, calc(100% - 368px)));
+  background: #fbfcfd;
+}
+
+.processDashboard.collapsed {
+  border-bottom: 1px solid #e4e7eb;
+}
+
+.processDashboardStrip {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 8px 12px;
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+}
+
+.processDashboardStrip > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.processDashboardStrip strong {
+  color: var(--text);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.processDashboardAlert.warning strong {
+  color: #a8600f;
+}
+
+.processDashboardAlert.critical strong {
+  color: #b3261e;
+}
+
+.processDashboardAlert.calm strong {
+  color: var(--success);
+}
+
+.processDashboardBody {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.processViewTabs {
+  display: flex;
+  align-self: stretch;
+  align-items: stretch;
+  gap: 15px;
+  margin-right: 8px;
+  padding-right: 14px;
+  border-right: 1px solid #e6e9ec;
+}
+
+.processViewTabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 620;
+}
+
+.processViewTabs button svg {
+  flex: 0 0 auto;
+}
+
+.processViewTabs button em {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f0f2f4;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.processViewTabs button::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: transparent;
+  content: "";
+}
+
+.processViewTabs button:hover {
+  color: var(--text);
+}
+
+.processViewTabs button.selected {
+  color: var(--accent);
+}
+
+.processViewTabs button.selected em {
+  background: #e8f0f7;
+  color: var(--accent);
+}
+
+.processViewTabs button.selected::after {
+  background: var(--accent);
+}
+
+.processTableBar {
+  min-height: 42px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+}
+
+.processCountLabel {
+  color: var(--text-secondary);
+  font-weight: 620;
+}
+
+.processTabPanel {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.processAppTableHeader,
+.applicationRow,
+.applicationProcessRow {
+  grid-template-columns: 30px minmax(190px, 1.35fr) minmax(118px, 0.85fr) 92px 76px 92px minmax(94px, 0.7fr) 96px;
+  min-width: 1010px;
+  gap: 8px;
+}
+
+.processAppTableHeader {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: grid;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 13px;
+  border-bottom: 1px solid #e7eaed;
+  background: #f5f7f8;
+  color: var(--text-tertiary);
+  font-size: 10px;
+}
+
+.processAppViewport .processVirtualSpace {
+  min-width: 1010px;
+}
+
+.applicationDisclosure {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-tertiary);
+}
+
+.applicationDisclosure:hover:not(:disabled) {
+  background: #eef1f4;
+  color: var(--text);
+}
+
+.applicationDisclosure:disabled {
+  opacity: 0.45;
+}
+
+.applicationRow {
+  background: #fbfcfd;
+}
+
+.applicationRow:hover {
+  background: #f5f8fa;
+}
+
+.applicationRow.expanded {
+  background: #f7fafc;
+}
+
+.applicationRow .processIdentity strong {
+  font-size: 12px;
+}
+
+.applicationToggle {
+  justify-self: end;
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: 10.5px;
+}
+
+.applicationUserHeader {
+  text-align: left;
+}
+
+.applicationProcessRow .processIdentity {
+  position: relative;
+}
+
+.applicationProcessRow .processIdentity::before {
+  position: absolute;
+  top: 50%;
+  left: 7px;
+  width: 7px;
+  height: 1px;
+  background: #d7dde2;
+  content: "";
+}
+
+/* Wide windows keep the 大盘 to two rows (指标卡片 + 告警/趋势) so the
+   process list below keeps a useful height instead of being squeezed. */
+@media (min-width: 1040px) {
+  .processDashboardBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.85fr);
+    column-gap: 12px;
+    row-gap: 12px;
+  }
+
+  .processDashboardBody > .systemOverview {
+    display: contents;
+  }
+
+  .processDashboardBody > .systemOverview > .monitorGrid {
+    grid-area: 1 / 1 / 2 / -1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .processDashboardBody > .systemOverview > .monitorGrid > .monitorSection {
+    min-height: 126px;
+    border-right: 1px solid #e4e8eb;
+    border-bottom: 0;
+  }
+
+  .processDashboardBody > .systemOverview > .monitorGrid > .monitorSection:last-child {
+    border-right: 0;
+  }
+
+  .processDashboardBody > .systemOverview > .resourceTrend {
+    grid-area: 2 / 2 / 3 / 3;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .processDashboardBody > .monitoringPanel {
+    grid-area: 2 / 1 / 3 / 2;
+    margin-top: 0;
+  }
+}
+
+
+
 @media (max-width: 1100px) {
   .systemOverview {
     grid-template-columns: minmax(0, 1fr);

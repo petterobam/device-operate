@@ -24,6 +24,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleAlert,
   Clock3,
   Command,
@@ -88,6 +89,7 @@ import { geoGraticule10, geoPath } from "d3-geo";
 import { feature as topojsonFeature } from "topojson-client";
 import worldAtlas from "world-atlas/countries-110m.json";
 import { buildNetworkArc, createNetworkWorldProjection, NETWORK_WORLD_HEIGHT, NETWORK_WORLD_WIDTH } from "./network-map.js";
+import { aggregateApplications, buildApplicationRows, buildProcessRows } from "./process-rows.js";
 import DatabaseManager from "./DatabaseManager.jsx";
 import { parseSseStream } from "../server/sse.js";
 import { TraceWorkspace } from "./TraceWorkspace.jsx";
@@ -2098,81 +2100,70 @@ function formatUptime(seconds) {
   return days ? `${days}天 ${hours}小时` : hours ? `${hours}小时 ${minutes}分` : `${minutes}分钟`;
 }
 
-function compareProcesses(first, second, sort) {
-  const firstValue = first[sort.key];
-  const secondValue = second[sort.key];
-  let result;
-  if (typeof firstValue === "number" && typeof secondValue === "number") result = firstValue - secondValue;
-  else result = String(firstValue || "").localeCompare(String(secondValue || ""), "zh-CN");
-  return (sort.direction === "asc" ? result : -result) || first.pid - second.pid;
+// Process sorting, tree accumulation and application aggregation live in
+// ./process-rows.js so node:test can cover them without a JSX transform.
+
+function pickPrimaryDisk(disks = []) {
+  return disks.find(({ mount }) => mount.endsWith("/Data")) || disks.find(({ mount }) => mount === "/") || disks[0];
 }
 
-function processMatchesQuery(processInfo, query) {
-  if (!query) return true;
-  return [processInfo.processName, processInfo.applicationName, processInfo.command, processInfo.user, processInfo.pid]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase()
-    .includes(query);
+function pickActiveNetwork(network = {}) {
+  return network.interfaces?.find(({ name }) => name === network.activeInterface) || network.interfaces?.[0];
 }
 
-function buildProcessRows(processes, query, sort, viewMode) {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (viewMode === "list") {
-    return processes.filter((item) => processMatchesQuery(item, normalizedQuery)).sort((a, b) => compareProcesses(a, b, sort));
-  }
+const PROCESS_DASHBOARD_COLLAPSED_KEY = "device-operate:process-dashboard-collapsed";
 
-  const byPid = new Map(processes.map((item) => [item.pid, item]));
-  const included = normalizedQuery
-    ? new Set(processes.filter((item) => processMatchesQuery(item, normalizedQuery)).map((item) => item.pid))
-    : new Set(byPid.keys());
-  if (normalizedQuery) {
-    for (const pid of [...included]) {
-      let current = byPid.get(pid);
-      const ancestors = new Set();
-      while (current && byPid.has(current.parentPid) && !ancestors.has(current.parentPid)) {
-        ancestors.add(current.parentPid);
-        included.add(current.parentPid);
-        current = byPid.get(current.parentPid);
-      }
-    }
-  }
+// Short windows cannot show the full 大盘 and a usable process list at once, so
+// they start with the pinned summary strip; taller windows start expanded.
+function defaultDashboardCollapsed() {
+  if (typeof window === "undefined") return false;
+  return Number(window.innerHeight) > 0 && Number(window.innerHeight) < 1000;
+}
 
-  const children = new Map();
-  const roots = [];
-  for (const processInfo of processes) {
-    if (!included.has(processInfo.pid)) continue;
-    if (included.has(processInfo.parentPid) && processInfo.parentPid !== processInfo.pid) {
-      const siblings = children.get(processInfo.parentPid) || [];
-      siblings.push(processInfo);
-      children.set(processInfo.parentPid, siblings);
-    } else {
-      roots.push(processInfo);
-    }
+function readDashboardCollapsed() {
+  if (typeof window === "undefined") return defaultDashboardCollapsed();
+  try {
+    const stored = window.localStorage.getItem(PROCESS_DASHBOARD_COLLAPSED_KEY);
+    if (stored === "1") return true;
+    if (stored === "0") return false;
+  } catch {
+    // An unavailable localStorage falls back to the adaptive default.
   }
-  const ordered = [];
-  const visited = new Set();
-  const visit = (item, depth) => {
-    if (visited.has(item.pid)) return;
-    visited.add(item.pid);
-    ordered.push({ ...item, depth });
-    for (const child of (children.get(item.pid) || []).sort((a, b) => compareProcesses(a, b, sort))) visit(child, depth + 1);
+  return defaultDashboardCollapsed();
+}
+
+function writeDashboardCollapsed(collapsed) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PROCESS_DASHBOARD_COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    // A full or unavailable localStorage must not block the workspace.
+  }
+}
+
+const PROCESS_VIEW_TABS = [
+  { id: "processes", label: "进程", description: "逐个进程查看占用并强行终止", icon: ListTree },
+  { id: "applications", label: "应用", description: "按应用汇总 CPU、内存与线程", icon: AppWindowMac }
+];
+
+function alertSummaryOf(activeAlerts = []) {
+  return {
+    count: activeAlerts.length,
+    severity: activeAlerts.some((alert) => alert.severity === "critical")
+      ? "critical"
+      : activeAlerts.length ? "warning" : "calm"
   };
-  for (const root of roots.sort((a, b) => compareProcesses(a, b, sort))) visit(root, 0);
-  for (const item of processes) {
-    if (included.has(item.pid) && !visited.has(item.pid)) visit(item, 0);
-  }
-  return ordered;
 }
 
-function ProcessSortHeader({ label, sortKey, sort, onSort, className = "" }) {
+function ProcessSortHeader({ label, sortKey, sort, onSort, className = "", hint = "" }) {
   const active = sort.key === sortKey;
   return (
     <button
       type="button"
       className={`processSortHeader ${active ? "active" : ""} ${className}`}
       onClick={() => onSort(sortKey)}
-      aria-label={`按${label}排序`}
+      aria-label={hint || `按${label}排序`}
+      title={hint || `按${label}排序`}
       aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
     >
       <span>{label}</span>
@@ -2212,8 +2203,8 @@ function ResourceTrendChart({ history }) {
 
 function SystemMonitorOverview({ data, history }) {
   const { metrics, disks, network } = data;
-  const primaryDisk = disks.find(({ mount }) => mount.endsWith("/Data")) || disks.find(({ mount }) => mount === "/") || disks[0];
-  const activeNetwork = network.interfaces.find(({ name }) => name === network.activeInterface) || network.interfaces[0];
+  const primaryDisk = pickPrimaryDisk(disks);
+  const activeNetwork = pickActiveNetwork(network);
   const visibleDisks = disks
     .filter(({ mount }) => mount === "/" || mount.endsWith("/Data") || mount.includes("/VM") || mount.includes("/Preboot"))
     .slice(0, 4);
@@ -2471,6 +2462,140 @@ function MonitoringPanel() {
   );
 }
 
+function ProcessTableRow({ processInfo, viewMode, selected, onToggleSelection, onTerminate, busyPid, batchBusy }) {
+  const aggregated = viewMode === "tree" && processInfo.hasChildren;
+  return (
+    <article className={`processRow ${selected ? "selected" : ""}`}>
+      <label className="processSelection" title={`选择 ${processInfo.processName}（PID ${processInfo.pid}）`}>
+        <input
+          className="processCheckbox"
+          type="checkbox"
+          checked={selected}
+          onChange={onToggleSelection}
+          disabled={processInfo.canTerminate === false || batchBusy}
+          aria-label={`选择 ${processInfo.processName}（PID ${processInfo.pid}）`}
+        />
+      </label>
+      <div className="processIdentity" title={processInfo.command} style={{ paddingLeft: `${Math.min(8, processInfo.depth || 0) * 13}px` }}>
+        <strong>{viewMode === "tree" && processInfo.depth > 0 && <GitBranch size={11} />}{processInfo.processName}</strong>
+        <span>{processInfo.command}</span>
+      </div>
+      <div className="processApplication" title={processInfo.applicationPath || "系统进程"}>
+        <span className={`processAppDot ${processInfo.applicationName === "系统进程" ? "system" : ""}`} />
+        <span>{processInfo.applicationName}</span>
+      </div>
+      <span className="processUser"><strong>{processInfo.user}</strong><small>{processInfo.threads} 线程 · {processInfo.state}</small></span>
+      <span className="processPid">{processInfo.pid}</span>
+      <span className="processMetric memoryMetric">
+        <strong>{formatMemory(processInfo.memoryMb)}</strong>
+        <small>{aggregated ? `自身 ${formatMemory(processInfo.ownMemoryMb)} · 含 ${processInfo.subtreeProcessCount} 个进程` : `${processInfo.memoryPercent.toFixed(1)}%`}</small>
+      </span>
+      <span className="processMetric cpuMetric">
+        <strong>{processInfo.cpu.toFixed(1)}%</strong>
+        {aggregated ? <small>自身 {processInfo.ownCpu.toFixed(1)}%</small> : null}
+      </span>
+      <span className="processElapsed">{processInfo.elapsed}</span>
+      <button
+        className="secondaryButton terminateButton"
+        onClick={onTerminate}
+        disabled={busyPid === String(processInfo.pid) || batchBusy || processInfo.canTerminate === false}
+        title="发送 SIGKILL 强行终止"
+      >
+        <Square size={14} />
+        <span>{busyPid === String(processInfo.pid) ? "终止中" : "强行终止"}</span>
+      </button>
+    </article>
+  );
+}
+
+function ApplicationTableRow({ application, onToggle }) {
+  const top = application.topProcess;
+  return (
+    <article className={`processRow applicationRow ${application.expanded ? "expanded" : ""}`}>
+      <button
+        className="applicationDisclosure"
+        type="button"
+        onClick={onToggle}
+        aria-expanded={application.expanded}
+        title={application.expanded ? `收起 ${application.applicationName} 的进程` : `展开 ${application.applicationName} 的 ${application.processCount} 个进程`}
+      >
+        {application.expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+      </button>
+      <div className="processIdentity" title={application.applicationPath || "系统维护进程"}>
+        <strong>
+          <span className={`processAppDot ${application.system ? "system" : ""}`} />
+          {application.applicationName}
+        </strong>
+        <span>{application.applicationPath || "系统维护进程"}{top ? ` · 主要占用 ${top.processName}（${top.cpu.toFixed(1)}% CPU）` : ""}</span>
+      </div>
+      <span className="processMetric applicationCount">
+        <strong>{application.processCount} 个进程</strong>
+        <small>{application.threadCount} 线程</small>
+      </span>
+      <span className="processMetric memoryMetric">
+        <strong>{formatMemory(application.memoryMb)}</strong>
+        <small>占内存 {application.memoryPercent.toFixed(1)}%</small>
+      </span>
+      <span className="processMetric cpuMetric">
+        <strong>{application.cpu.toFixed(1)}%</strong>
+        <small>CPU 合计</small>
+      </span>
+      <span className="processElapsed">{application.elapsed || "--"}</span>
+      <span className="processUser applicationUser"><strong>{application.userLabel}</strong><small>{application.users.length > 1 ? `${application.users.length} 个用户` : "单一用户"}</small></span>
+      <button
+        className="secondaryButton applicationToggle"
+        type="button"
+        onClick={onToggle}
+        aria-expanded={application.expanded}
+        title={application.expanded ? "收起该应用的进程" : "展开该应用的进程"}
+      >
+        <ListTree size={13} />
+        <span>{application.expanded ? "收起" : "展开"}</span>
+      </button>
+    </article>
+  );
+}
+
+function ApplicationProcessRow({ processInfo, selected, onToggleSelection, onTerminate, busyPid, batchBusy }) {
+  return (
+    <article className={`processRow applicationProcessRow ${selected ? "selected" : ""}`}>
+      <label className="processSelection" title={`选择 ${processInfo.processName}（PID ${processInfo.pid}）`}>
+        <input
+          className="processCheckbox"
+          type="checkbox"
+          checked={selected}
+          onChange={onToggleSelection}
+          disabled={processInfo.canTerminate === false || batchBusy}
+          aria-label={`选择 ${processInfo.processName}（PID ${processInfo.pid}）`}
+        />
+      </label>
+      <div className="processIdentity" title={processInfo.command} style={{ paddingLeft: "17px" }}>
+        <strong><GitBranch size={11} />{processInfo.processName}</strong>
+        <span>{processInfo.command}</span>
+      </div>
+      <span className="processUser"><strong>{processInfo.user}</strong><small>{processInfo.threads} 线程 · {processInfo.state}</small></span>
+      <span className="processMetric memoryMetric">
+        <strong>{formatMemory(processInfo.memoryMb)}</strong>
+        <small>{processInfo.memoryPercent.toFixed(1)}%</small>
+      </span>
+      <span className="processMetric cpuMetric">
+        <strong>{processInfo.cpu.toFixed(1)}%</strong>
+      </span>
+      <span className="processElapsed">{processInfo.elapsed}</span>
+      <span className="processPid">{processInfo.pid}</span>
+      <button
+        className="secondaryButton terminateButton"
+        onClick={onTerminate}
+        disabled={busyPid === String(processInfo.pid) || batchBusy || processInfo.canTerminate === false}
+        title="发送 SIGKILL 强行终止"
+      >
+        <Square size={14} />
+        <span>{busyPid === String(processInfo.pid) ? "终止中" : "强行终止"}</span>
+      </button>
+    </article>
+  );
+}
+
 function ProcessesManager() {
   const snapshotRef = useRef(undefined);
   if (snapshotRef.current === undefined) {
@@ -2490,7 +2615,12 @@ function ProcessesManager() {
   const [history, setHistory] = useState(initialHistory);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState({ key: "memoryMb", direction: "desc" });
+  const [appSort, setAppSort] = useState({ key: "memoryMb", direction: "desc" });
   const [viewMode, setViewMode] = useState("list");
+  const [tab, setTab] = useState("processes");
+  const [dashboardCollapsed, setDashboardCollapsed] = useState(readDashboardCollapsed);
+  const [expandedApps, setExpandedApps] = useState(() => new Set());
+  const [alertSummary, setAlertSummary] = useState({ count: 0, severity: "calm" });
   const [loading, setLoading] = useState(true);
   const [busyPid, setBusyPid] = useState("");
   const [selectedPids, setSelectedPids] = useState(() => new Set());
@@ -2506,15 +2636,29 @@ function ProcessesManager() {
   const visibleProcesses = useMemo(() => {
     return buildProcessRows(data.processes, query, sort, viewMode);
   }, [data.processes, query, sort, viewMode]);
+  const applications = useMemo(() => aggregateApplications(data.processes), [data.processes]);
+  const applicationRows = useMemo(
+    () => buildApplicationRows(applications, query, appSort, expandedApps),
+    [applications, query, appSort, expandedApps]
+  );
+  // Only one tab is mounted at a time, so both tables can share the viewport
+  // ref and the same virtualisation window.
+  const activeRows = tab === "applications" ? applicationRows : visibleProcesses;
 
   const overscan = 8;
   const startIndex = Math.max(0, Math.floor(Math.max(0, scrollTop - 32) / PROCESS_ROW_HEIGHT) - overscan);
   const visibleCount = Math.ceil(viewportHeight / PROCESS_ROW_HEIGHT) + overscan * 2;
-  const renderedProcesses = visibleProcesses.slice(startIndex, startIndex + visibleCount);
+  const renderedRows = activeRows.slice(startIndex, startIndex + visibleCount);
   const selectableVisiblePids = useMemo(
-    () => visibleProcesses.filter((processInfo) => processInfo.canTerminate !== false).map((processInfo) => processInfo.pid),
-    [visibleProcesses]
+    () => activeRows.filter((row) => row.kind === "process" && row.canTerminate !== false).map((row) => row.pid),
+    [activeRows]
   );
+  const visibleApplications = useMemo(
+    () => applicationRows.filter((row) => row.kind === "application"),
+    [applicationRows]
+  );
+  const allApplicationsExpanded = visibleApplications.length > 0 && visibleApplications.every((row) => row.expanded);
+  const searchActive = Boolean(query.trim());
   const selectedVisibleCount = selectableVisiblePids.filter((pid) => selectedPids.has(pid)).length;
   const allVisibleSelected = selectableVisiblePids.length > 0 && selectedVisibleCount === selectableVisiblePids.length;
   const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
@@ -2592,12 +2736,33 @@ function ProcessesManager() {
     const observer = new ResizeObserver(([entry]) => setViewportHeight(entry.contentRect.height));
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, []);
+  }, [tab, dashboardCollapsed]);
 
   useEffect(() => {
     if (processViewportRef.current) processViewportRef.current.scrollTop = 0;
     setScrollTop(0);
-  }, [query, sort, viewMode]);
+  }, [query, sort, viewMode, appSort, tab]);
+
+  // The collapsed dashboard still needs the active alert count, while the
+  // expanded dashboard renders MonitoringPanel and polls on its own.
+  useEffect(() => {
+    if (!dashboardCollapsed) return undefined;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const status = await api.get("/api/monitor/status");
+        if (!cancelled) setAlertSummary(alertSummaryOf(status.activeAlerts || []));
+      } catch {
+        // A failed alert probe must not turn into a workspace error banner.
+      }
+    };
+    load();
+    const interval = window.setInterval(load, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [dashboardCollapsed]);
 
   useEffect(() => {
     const available = new Set(data.processes.map((processInfo) => processInfo.pid));
@@ -2615,6 +2780,39 @@ function ProcessesManager() {
     setSort((current) => current.key === sortKey
       ? { key: sortKey, direction: current.direction === "asc" ? "desc" : "asc" }
       : { key: sortKey, direction: ["processName", "applicationName", "user"].includes(sortKey) ? "asc" : "desc" });
+  }
+
+  function handleApplicationSort(sortKey) {
+    setAppSort((current) => current.key === sortKey
+      ? { key: sortKey, direction: current.direction === "asc" ? "desc" : "asc" }
+      : { key: sortKey, direction: sortKey === "applicationName" ? "asc" : "desc" });
+  }
+
+  function toggleApplication(applicationId) {
+    setExpandedApps((current) => {
+      const next = new Set(current);
+      if (next.has(applicationId)) next.delete(applicationId);
+      else next.add(applicationId);
+      return next;
+    });
+  }
+
+  function toggleAllApplications() {
+    setExpandedApps((current) => {
+      const next = new Set(current);
+      for (const row of visibleApplications) {
+        if (allApplicationsExpanded) next.delete(row.id);
+        else next.add(row.id);
+      }
+      return next;
+    });
+  }
+
+  function toggleDashboard() {
+    setDashboardCollapsed((current) => {
+      writeDashboardCollapsed(!current);
+      return !current;
+    });
   }
 
   function toggleProcessSelection(pid) {
@@ -2683,100 +2881,209 @@ function ProcessesManager() {
   }
 
   const metrics = data.metrics;
+  const primaryDisk = pickPrimaryDisk(data.disks);
+  const activeNetwork = pickActiveNetwork(data.network);
+  const viewTabs = (
+    <div className="processViewTabs" role="tablist" aria-label="进程管理视图">
+      {PROCESS_VIEW_TABS.map(({ id, label, description, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={tab === id}
+          className={tab === id ? "selected" : ""}
+          title={description}
+          onClick={() => setTab(id)}
+        >
+          <Icon size={15} />
+          <span>{label}</span>
+          <em>{id === "processes" ? data.processes.length : applications.length}</em>
+        </button>
+      ))}
+    </div>
+  );
   return (
     <section className="processesPanel">
       <div className="processesToolbar">
         <label className="searchBox processSearch">
           <Search size={17} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索进程名、应用或 PID" autoFocus />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={tab === "applications" ? "搜索应用名、路径、用户或进程" : "搜索进程名、应用或 PID"}
+            autoFocus
+          />
           {query && <button type="button" onClick={() => setQuery("")} aria-label="清空搜索" title="清空搜索"><X size={15} /></button>}
         </label>
         <span className="processUpdatedAt">{metrics.generatedAt ? `更新于 ${new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(metrics.generatedAt))}` : "等待采样"}</span>
+        <button
+          className="secondaryButton processDashboardToggle"
+          type="button"
+          onClick={toggleDashboard}
+          aria-expanded={!dashboardCollapsed}
+          title={dashboardCollapsed ? "展开资源大盘" : "收起资源大盘，把高度留给下面的列表"}
+        >
+          {dashboardCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+          <span>{dashboardCollapsed ? "展开大盘" : "收起大盘"}</span>
+        </button>
         <button className="iconButton" onClick={() => refreshProcesses()} disabled={loading} aria-label="刷新进程" title="刷新进程"><RefreshCw size={17} className={loading ? "spin" : ""} /></button>
       </div>
 
       {error && <div className="error processFeedback" role="alert">{error}</div>}
       {message && <div className="notice processFeedback" role="status">{message}</div>}
 
-      <SystemMonitorOverview data={data} history={history} />
-
-      <MonitoringPanel />
-
-      <div className="processTableSummary">
-        <span>进程</span><strong>{visibleProcesses.length}</strong><span>项</span>
-        <span className="processThreadSummary">{metrics.threadCount.toLocaleString("zh-CN")} 个线程 · 采样 {metrics.sampleDurationMs.toFixed(0)} ms</span>
-        <div className="processBatchActions">
-          <span className="processSelectionCount">{selectedPids.size ? `已选 ${selectedPids.size} 项` : "可多选进程"}</span>
-          <button type="button" className="dangerButton processBatchButton" onClick={terminateSelected} disabled={!selectedPids.size || batchBusy} title="批量发送 SIGKILL">
-            <PowerOff size={14} />
-            <span>{batchBusy ? "终止中" : "批量终止"}</span>
-          </button>
-        </div>
-        <div className="processViewModes" role="group" aria-label="进程显示模式">
-          <button type="button" className={viewMode === "list" ? "active" : ""} onClick={() => setViewMode("list")} aria-pressed={viewMode === "list"} title="列表模式"><LayoutList size={14} /><span>列表</span></button>
-          <button type="button" className={viewMode === "tree" ? "active" : ""} onClick={() => setViewMode("tree")} aria-pressed={viewMode === "tree"} title="树状模式"><GitBranch size={14} /><span>树状</span></button>
-        </div>
-      </div>
-      <div className="processTableViewport" ref={processViewportRef} onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)} aria-busy={loading}>
-        <div className="processTableHeader">
-          <label className="processSelectionHeader" title="选择当前筛选结果中的全部进程">
-            <input
-              ref={selectAllRef}
-              className="processCheckbox"
-              type="checkbox"
-              checked={allVisibleSelected}
-              onChange={toggleVisibleSelection}
-              disabled={!selectableVisiblePids.length || batchBusy}
-              aria-label="选择当前筛选结果中的全部进程"
-            />
-          </label>
-          <ProcessSortHeader label="进程名" sortKey="processName" sort={sort} onSort={handleSort} />
-          <ProcessSortHeader label="应用" sortKey="applicationName" sort={sort} onSort={handleSort} />
-          <ProcessSortHeader label="用户 / 线程" sortKey="user" sort={sort} onSort={handleSort} />
-          <ProcessSortHeader label="PID" sortKey="pid" sort={sort} onSort={handleSort} />
-          <ProcessSortHeader label="内存" sortKey="memoryMb" sort={sort} onSort={handleSort} />
-          <ProcessSortHeader label="CPU" sortKey="cpu" sort={sort} onSort={handleSort} />
-          <ProcessSortHeader label="运行时长" sortKey="elapsedSeconds" sort={sort} onSort={handleSort} />
-          <span className="processActionHeader">操作</span>
-        </div>
-        <div className="processVirtualSpace" style={{ height: `${visibleProcesses.length * PROCESS_ROW_HEIGHT}px` }}>
-          <div className="processVirtualRows" style={{ transform: `translateY(${startIndex * PROCESS_ROW_HEIGHT}px)` }}>
-            {renderedProcesses.map((processInfo) => (
-              <article className={`processRow ${selectedPids.has(processInfo.pid) ? "selected" : ""}`} key={processInfo.pid}>
-                <label className="processSelection" title={`选择 ${processInfo.processName}（PID ${processInfo.pid}）`}>
-                  <input
-                    className="processCheckbox"
-                    type="checkbox"
-                    checked={selectedPids.has(processInfo.pid)}
-                    onChange={() => toggleProcessSelection(processInfo.pid)}
-                    disabled={processInfo.canTerminate === false || batchBusy}
-                    aria-label={`选择 ${processInfo.processName}（PID ${processInfo.pid}）`}
-                  />
-                </label>
-                <div className="processIdentity" title={processInfo.command} style={{ paddingLeft: `${Math.min(8, processInfo.depth || 0) * 13}px` }}>
-                  <strong>{viewMode === "tree" && processInfo.depth > 0 && <GitBranch size={11} />}{processInfo.processName}</strong>
-                  <span>{processInfo.command}</span>
-                </div>
-                <div className="processApplication" title={processInfo.applicationPath || "系统进程"}>
-                  <span className={`processAppDot ${processInfo.applicationName === "系统进程" ? "system" : ""}`} />
-                  <span>{processInfo.applicationName}</span>
-                </div>
-                <span className="processUser"><strong>{processInfo.user}</strong><small>{processInfo.threads} 线程 · {processInfo.state}</small></span>
-                <span className="processPid">{processInfo.pid}</span>
-                <span className="processMetric memoryMetric"><strong>{formatMemory(processInfo.memoryMb)}</strong><small>{processInfo.memoryPercent.toFixed(1)}%</small></span>
-                <span className="processMetric cpuMetric"><strong>{processInfo.cpu.toFixed(1)}%</strong></span>
-                <span className="processElapsed">{processInfo.elapsed}</span>
-                <button className="secondaryButton terminateButton" onClick={() => terminate(processInfo)} disabled={busyPid === String(processInfo.pid) || batchBusy || processInfo.canTerminate === false} title="发送 SIGKILL 强行终止">
-                  <Square size={14} />
-                  <span>{busyPid === String(processInfo.pid) ? "终止中" : "强行终止"}</span>
-                </button>
-              </article>
-            ))}
+      <div className={`processDashboard ${dashboardCollapsed ? "collapsed" : ""}`}>
+        {dashboardCollapsed ? (
+          <div className="processDashboardStrip">
+            <span>CPU <strong>{metrics.cpuPercent.toFixed(1)}%</strong></span>
+            <span>内存 <strong>{metrics.memoryPercent.toFixed(1)}%</strong></span>
+            <span>磁盘 <strong>{primaryDisk ? `${primaryDisk.usedPercent}%` : "--"}</strong></span>
+            <span>网络 <strong>{activeNetwork ? `↓ ${formatMetricBytes(activeNetwork.downloadBytesPerSecond, { rate: true })} · ↑ ${formatMetricBytes(activeNetwork.uploadBytesPerSecond, { rate: true })}` : "--"}</strong></span>
+            <span className={`processDashboardAlert ${alertSummary.severity}`}>告警 <strong>{alertSummary.count ? `${alertSummary.count} 条` : "无"}</strong></span>
           </div>
-          {!loading && !visibleProcesses.length && <div className="processesEmpty"><Cpu size={28} /><strong>{query ? "没有匹配的进程" : "当前没有可显示的进程"}</strong></div>}
-          {loading && !data.processes.length && <div className="processesEmpty">正在读取本机进程...</div>}
-        </div>
+        ) : (
+          <div className="processDashboardBody">
+            <SystemMonitorOverview data={data} history={history} />
+            <MonitoringPanel />
+          </div>
+        )}
       </div>
+
+      {tab === "applications" ? (
+        <div className="processTabPanel">
+          <div className="processTableSummary processTableBar">
+            {viewTabs}
+            <span className="processCountLabel">应用</span><strong>{visibleApplications.length}</strong><span>个</span>
+            <span className="processThreadSummary">共 {data.processes.length} 个进程 · {metrics.threadCount.toLocaleString("zh-CN")} 个线程</span>
+            <div className="processBatchActions">
+              <span className="processSelectionCount">{selectedPids.size ? `已选 ${selectedPids.size} 项` : "展开应用可查看并终止其进程"}</span>
+              <button
+                type="button"
+                className="secondaryButton processBatchButton"
+                onClick={toggleAllApplications}
+                disabled={!visibleApplications.length || searchActive}
+                title={searchActive ? "搜索时自动展开命中的应用" : "展开或收起全部应用"}
+              >
+                <Rows3 size={14} />
+                <span>{allApplicationsExpanded ? "收起全部" : "展开全部"}</span>
+              </button>
+              <button type="button" className="dangerButton processBatchButton" onClick={terminateSelected} disabled={!selectedPids.size || batchBusy} title="批量发送 SIGKILL">
+                <PowerOff size={14} />
+                <span>{batchBusy ? "终止中" : "批量终止"}</span>
+              </button>
+            </div>
+          </div>
+          <div className="processTableViewport processAppViewport" ref={processViewportRef} onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)} aria-busy={loading}>
+            <div className="processAppTableHeader">
+              <button
+                type="button"
+                className="applicationDisclosure"
+                onClick={toggleAllApplications}
+                disabled={!visibleApplications.length || searchActive}
+                title={searchActive ? "搜索时自动展开命中的应用" : "展开或收起全部应用"}
+              >
+                {allApplicationsExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              </button>
+              <ProcessSortHeader label="应用 / 进程" sortKey="applicationName" sort={appSort} onSort={handleApplicationSort} />
+              <ProcessSortHeader label="进程 / 线程" sortKey="processCount" sort={appSort} onSort={handleApplicationSort} />
+              <ProcessSortHeader label="内存" sortKey="memoryMb" sort={appSort} onSort={handleApplicationSort} />
+              <ProcessSortHeader label="CPU" sortKey="cpu" sort={appSort} onSort={handleApplicationSort} />
+              <ProcessSortHeader label="运行时长" sortKey="elapsedSeconds" sort={appSort} onSort={handleApplicationSort} />
+              <span className="processActionHeader applicationUserHeader">用户 / PID</span>
+              <span className="processActionHeader">操作</span>
+            </div>
+            <div className="processVirtualSpace" style={{ height: `${applicationRows.length * PROCESS_ROW_HEIGHT}px` }}>
+              <div className="processVirtualRows" style={{ transform: `translateY(${startIndex * PROCESS_ROW_HEIGHT}px)` }}>
+                {renderedRows.map((row) => row.kind === "application" ? (
+                  <ApplicationTableRow
+                    key={row.id}
+                    application={row}
+                    onToggle={() => toggleApplication(row.id)}
+                  />
+                ) : (
+                  <ApplicationProcessRow
+                    key={`${row.applicationId}:${row.pid}`}
+                    processInfo={row}
+                    selected={selectedPids.has(row.pid)}
+                    onToggleSelection={() => toggleProcessSelection(row.pid)}
+                    onTerminate={() => terminate(row)}
+                    busyPid={busyPid}
+                    batchBusy={batchBusy}
+                  />
+                ))}
+              </div>
+              {!loading && !applicationRows.length && <div className="processesEmpty"><AppWindow size={28} /><strong>{query ? "没有匹配的应用" : "当前没有可显示的应用"}</strong></div>}
+              {loading && !data.processes.length && <div className="processesEmpty">正在读取本机应用...</div>}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="processTabPanel">
+          <div className="processTableSummary processTableBar">
+            {viewTabs}
+            <span className="processCountLabel">进程</span><strong>{visibleProcesses.length}</strong><span>项</span>
+            <span className="processThreadSummary">{metrics.threadCount.toLocaleString("zh-CN")} 个线程 · 采样 {metrics.sampleDurationMs.toFixed(0)} ms</span>
+            <div className="processBatchActions">
+              <span className="processSelectionCount">{selectedPids.size ? `已选 ${selectedPids.size} 项` : "可多选进程"}</span>
+              <button type="button" className="dangerButton processBatchButton" onClick={terminateSelected} disabled={!selectedPids.size || batchBusy} title="批量发送 SIGKILL">
+                <PowerOff size={14} />
+                <span>{batchBusy ? "终止中" : "批量终止"}</span>
+              </button>
+            </div>
+            <div className="processViewModes" role="group" aria-label="进程显示模式">
+              <button type="button" className={viewMode === "list" ? "active" : ""} onClick={() => setViewMode("list")} aria-pressed={viewMode === "list"} title="列表模式"><LayoutList size={14} /><span>列表</span></button>
+              <button type="button" className={viewMode === "tree" ? "active" : ""} onClick={() => setViewMode("tree")} aria-pressed={viewMode === "tree"} title="树状模式，父行累加子进程占用"><GitBranch size={14} /><span>树状</span></button>
+            </div>
+          </div>
+          <div className="processTableViewport" ref={processViewportRef} onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)} aria-busy={loading}>
+            <div className="processTableHeader">
+              <label className="processSelectionHeader" title="选择当前筛选结果中的全部进程">
+                <input
+                  ref={selectAllRef}
+                  className="processCheckbox"
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleVisibleSelection}
+                  disabled={!selectableVisiblePids.length || batchBusy}
+                  aria-label="选择当前筛选结果中的全部进程"
+                />
+              </label>
+              <ProcessSortHeader label="进程名" sortKey="processName" sort={sort} onSort={handleSort} />
+              <ProcessSortHeader label="应用" sortKey="applicationName" sort={sort} onSort={handleSort} />
+              <ProcessSortHeader label="用户 / 线程" sortKey="user" sort={sort} onSort={handleSort} />
+              <ProcessSortHeader label="PID" sortKey="pid" sort={sort} onSort={handleSort} />
+              <ProcessSortHeader
+                label={viewMode === "tree" ? "内存 含子" : "内存"}
+                hint={viewMode === "tree" ? "按内存（含子进程合计）排序" : "按内存排序"}
+                sortKey="memoryMb"
+                sort={sort}
+                onSort={handleSort}
+              />
+              <ProcessSortHeader label="CPU" sortKey="cpu" sort={sort} onSort={handleSort} />
+              <ProcessSortHeader label="运行时长" sortKey="elapsedSeconds" sort={sort} onSort={handleSort} />
+              <span className="processActionHeader">操作</span>
+            </div>
+            <div className="processVirtualSpace" style={{ height: `${visibleProcesses.length * PROCESS_ROW_HEIGHT}px` }}>
+              <div className="processVirtualRows" style={{ transform: `translateY(${startIndex * PROCESS_ROW_HEIGHT}px)` }}>
+                {renderedRows.map((processInfo) => (
+                  <ProcessTableRow
+                    key={processInfo.pid}
+                    processInfo={processInfo}
+                    viewMode={viewMode}
+                    selected={selectedPids.has(processInfo.pid)}
+                    onToggleSelection={() => toggleProcessSelection(processInfo.pid)}
+                    onTerminate={() => terminate(processInfo)}
+                    busyPid={busyPid}
+                    batchBusy={batchBusy}
+                  />
+                ))}
+              </div>
+              {!loading && !visibleProcesses.length && <div className="processesEmpty"><Cpu size={28} /><strong>{query ? "没有匹配的进程" : "当前没有可显示的进程"}</strong></div>}
+              {loading && !data.processes.length && <div className="processesEmpty">正在读取本机进程...</div>}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

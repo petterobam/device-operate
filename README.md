@@ -9,6 +9,9 @@
 ## 功能
 
 - 实时 CPU / 内存 / Swap / 磁盘 I/O / 网络 / 温度监控与阈值告警
+- 「进程管理」顶部是可折叠的资源大盘（收起后保留 CPU / 内存 / 磁盘 / 网络 / 告警摘要条），下面用「进程 / 应用」子 tab 切换：
+  - **进程**：列表与树状两种视图，树状视图的父行累加全部子进程的 CPU / 内存 / 线程（小字标注自身占用与子进程数），排序同样按子树合计
+  - **应用**：按应用 bundle 汇总 CPU、内存、线程数与进程数，根行可展开查看并按需终止其中的进程
 - 应用清单、运行状态、资源占用、打开 / 重启 / 强停 / 卸载
 - 存储分类、大文件、缓存清理与安全确认
 - 按应用聚合的外联 / 入站 / 监听连接，世界地图与 Clash/Mihomo 代理透视
@@ -235,7 +238,12 @@ application, SSH and task management.
 - Fired alerts are delivered through macOS Notification Center (Electron
   `Notification` in the packaged app, `osascript` when only the API runs).
 - **进程管理** shows an "告警与历史趋势" panel with active alerts, per-metric
-  min/avg/max, sparklines, the rule list and "立即采样"/"测试通知" buttons.
+  min/avg/max, sparklines, the rule list and "立即采样"/"测试通知" buttons. The
+  panel lives in the collapsible 大盘: tall windows open it expanded, short
+  windows open it collapsed into a one-line CPU / memory / disk / network /
+  alert strip so the 进程 / 应用 list below keeps its height.
+- 进程/应用汇总行由 `src/process-rows.js` 计算（`node --test` 覆盖，见
+  `test/process-rows.test.js`）。
 - Electron now keeps a menu bar tray item showing `CPU% · 内存%`, active alerts
   and quick actions (open window, open monitor directory, quit).
 
