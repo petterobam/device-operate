@@ -270,7 +270,7 @@ remove_paths() {
     [[ -e "$path" ]] && existing+=("$path")
   done
   if (( ${#existing[@]} == 0 )); then
-    log "$title：没有发现可清理内容"
+    log "${title}：没有发现可清理内容"
     return 0
   fi
 
